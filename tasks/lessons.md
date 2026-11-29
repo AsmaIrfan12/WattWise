@@ -174,3 +174,16 @@ usage based on those interactions.
 - When asked to "confirm" a statement for a paper, check it against the database and the
   code first and say plainly if it is not true as written. Here the statement was wrong in
   both halves: no simulator decisions exist at all, and decisions do feed the persona.
+
+## 2026-11-29 — Describing a system means measuring what it produced, not only reading its rules
+- Writing the data-generation report, the code alone suggested a tidy model. The database
+  showed what the model actually does: synthetic "on" readings average 2 to 5 kW and reach
+  32 kW (the household scale multiplies wattage), and about 65 minutes of all synthetic data
+  is missing every day (the generator signs in again every 25 h; tokens last 24 h).
+- **Rule:** for any "how does X work" document, pair each rule with an observed figure from
+  the live system, and state the snapshot time. A gap between the two is a finding.
+- **Rule:** a verification that reports EVERYTHING missing or failing is a broken
+  verification (here: CRLF line endings in a path list). Check the checker against one
+  item known to exist before reporting its result.
+- Both generator defects are documented in `docs/DATA_GENERATION.md` and NOT fixed: fixing
+  them changes the dataset, which is the owner's decision.
