@@ -7,6 +7,21 @@
 <meta name="description" content="WattWise Energy Dashboard — monitor your home energy usage, track goals, compete with your community, and make smarter decisions.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
 <link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1e293b">
+<script>
+/* The bright (light) screen is chosen before anything is drawn, so the page never
+   flashes dark first. ?theme=light / ?theme=dark in the address sets it (the Android
+   app opens the dashboard that way); otherwise the last choice on this device is used. */
+(function () {
+  var t = null;
+  try {
+    var q = new URLSearchParams(location.search).get('theme');
+    if (q === 'light' || q === 'dark') { t = q; localStorage.setItem('ww_theme', q); }
+    else t = localStorage.getItem('ww_theme');
+  } catch (e) {}
+  if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+})();
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="/purify.min.js"></script>
 <script src="/chart.umd.min.js"></script>
@@ -29,7 +44,56 @@
   --radius:   12px;
   --radius-sm:8px;
   --trans:    0.2s ease;
+  /* Colours that used to be written out where they were used. They are named here so
+     the bright screen can change them in one place. */
+  --tint:     rgba(255,255,255,0.04);   /* faint panel inside a card */
+  --line:     rgba(51,65,85,0.4);       /* divider between rows */
+  --topbar:   rgba(30,41,59,0.92);
+  --navbar:   rgba(30,41,59,0.97);
+  --ok-text:  #86efac;                  /* health tips */
+  --ok-text2: #bbf7d0;
+  --err-text: #fecaca;
+  --link:     #60a5fa;
+  --tab-on:   #4ade80;
+  --logo-a:   #4ade80;  --logo-b: #22d3ee;
+  --shadow:   rgba(0,0,0,0.3);
+  --chip-mix: #ffffff;                  /* persona chip text = its colour mixed towards this */
+  color-scheme: dark;
 }
+/* ── Bright (light) screen ─────────────────────────────────────
+   Chosen with the sun button in the top bar or in Settings. Every colour is a token, so
+   this block is the whole theme: white cards, dark text, and deeper accent colours
+   (the dark screen's bright greens and ambers are too pale to read on white). */
+html[data-theme="light"] {
+  --green:    #166534;  --green-d: #14532d; --green-l: #dcfce7;
+  --blue:     #0369a1;  --blue-d:  #075985;
+  --amber:    #9a3f0b;  --amber-d: #7c2d12;
+  --red:      #b91c1c;  --red-d:   #991b1b;
+  --purple:   #6d28d9;  --purple-d:#5b21b6;
+  --bg:       #f1f5f9;
+  --surf:     #ffffff;
+  --surf2:    #eef2f7;
+  --surf3:    #e2e8f0;
+  --t:        #0f172a;
+  --t2:       #334155;
+  --mu:       #55637a;
+  --bd:       #d5dde8;
+  --tint:     rgba(15,23,42,0.04);
+  --line:     #e2e8f0;
+  --topbar:   rgba(255,255,255,0.94);
+  --navbar:   rgba(255,255,255,0.97);
+  --ok-text:  #166534;
+  --ok-text2: #14532d;
+  --err-text: #991b1b;
+  --link:     #1d4ed8;
+  --tab-on:   #166534;
+  --logo-a:   #166534;  --logo-b: #0e7490;
+  --shadow:   rgba(15,23,42,0.10);
+  --chip-mix: #000000;
+  color-scheme: light;
+}
+.theme-btn { padding: 5px 9px; font-size: .95rem; line-height: 1; }
+.logo { white-space: nowrap; flex-shrink: 0; }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; overflow-x: hidden; }
 /* Nothing may make the page wider than the screen. A canvas has an intrinsic width of
@@ -54,7 +118,7 @@ body {
 
 /* ── Topbar ─────────────────────────────────────────────────── */
 .topbar {
-  background: rgba(30,41,59,0.92);
+  background: var(--topbar);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--bd);
   padding: 0 20px;
@@ -69,7 +133,7 @@ body {
 .logo {
   display: flex; align-items: center; gap: 9px;
   font-weight: 800; font-size: 1.1rem;
-  background: linear-gradient(135deg, #4ade80, #22d3ee);
+  background: linear-gradient(135deg, var(--logo-a), var(--logo-b));
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
   background-clip: text;
 }
@@ -95,9 +159,12 @@ body {
   width: 32px; height: 32px; border-radius: 50%;
   background: linear-gradient(135deg, var(--green), var(--blue));
   display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: .875rem; flex-shrink: 0;
+  font-weight: 700; font-size: .875rem; flex-shrink: 0; color: #fff;
 }
 .persona-chip {
+  /* --c is the persona's colour (set from script); the text is that colour made lighter
+     on the dark screen and deeper on the bright one, so it can always be read. */
+  color: color-mix(in srgb, var(--c, #8b5cf6) 62%, var(--chip-mix));
   padding: 3px 9px; border-radius: 20px;
   font-size: .72rem; font-weight: 600; white-space: nowrap;
   display: none;
@@ -115,7 +182,7 @@ section.active { display: block; }
   border-radius: var(--radius); padding: 18px; margin-bottom: 14px;
   transition: box-shadow var(--trans);
 }
-.card:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+.card:hover { box-shadow: 0 4px 20px var(--shadow); }
 .card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
 .card-title { font-size: .8rem; font-weight: 700; color: var(--mu); text-transform: uppercase; letter-spacing: .05em; }
 
@@ -126,7 +193,7 @@ section.active { display: block; }
   padding: 14px 16px; position: relative; overflow: hidden;
   transition: transform var(--trans), box-shadow var(--trans);
 }
-.kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+.kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 24px var(--shadow); }
 .kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
 .kpi-g::before { background: linear-gradient(90deg, var(--green), #34d399); }
 .kpi-b::before { background: linear-gradient(90deg, var(--blue), #38bdf8); }
@@ -166,13 +233,24 @@ section.active { display: block; }
 @keyframes shimmer { 0%{background-position:200% 0}100%{background-position:-200% 0} }
 
 /* ── Device rows ─────────────────────────────────────────────── */
+/* One device: icon, name, arrow on the first line; the health tip on a line of its own
+   below. (The tip used to sit in a narrow column between the icon and a label, where on a
+   phone it wrapped to three or four short lines and pushed the label about.) */
 .device-row {
-  display: flex; align-items: center; gap: 12px;
-  padding: 10px 0; border-bottom: 1px solid rgba(51,65,85,.4);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer;
 }
-.device-row:last-child { border: none; }
+.device-row:last-of-type { border: none; }
+.device-main { flex: 1 1 0; min-width: 0; }
+.device-caret { color: var(--mu); font-size: .8rem; padding: 6px 4px; }
+.device-row .device-health { flex: 1 0 100%; padding-left: 48px; margin-top: 0; }
+.device-insights { padding: 14px 16px; background: var(--surf2); border-radius: 10px; margin: 0 0 12px; }
+.device-insights .live-box { background: var(--tint); padding: 12px 14px; border-radius: 8px; margin-bottom: 12px; display: flex; align-items: center; gap: 14px; }
+.device-tech { margin-top: 12px; font-size: .7rem; color: var(--mu); }
+.device-tech summary { cursor: pointer; }
+.device-tech code { font-size: .7rem; overflow-wrap: anywhere; }
 .device-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
-.device-name { font-size: .875rem; font-weight: 500; }
+.device-name { font-size: .92rem; font-weight: 600; overflow-wrap: anywhere; }
 .device-loc { font-size: .72rem; color: var(--mu); }
 .prog-wrap { background: var(--surf2); border-radius: 6px; height: 6px; margin-top: 5px; overflow: hidden; }
 .prog { height: 100%; border-radius: 6px; background: var(--green); transition: width .6s ease; }
@@ -200,7 +278,7 @@ section.active { display: block; }
 .notif-hint { font-size: .72rem; color: var(--amber); margin-top: 4px; }
 .ntag { display: inline-block; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--bd); font-size: .66rem; color: var(--mu); }
 .ntag.need { color: var(--amber); border-color: var(--amber); }
-.ntag.team { color: #60a5fa; border-color: #60a5fa; }
+.ntag.team { color: var(--link); border-color: var(--link); }
 .dec-state { font-size: .76rem; font-weight: 600; }
 .dec-state.dec-ACCEPTED, .dec-state.dec-CUSTOM_ACTION { color: var(--green); }
 .dec-state.dec-DEFERRED { color: var(--amber); }
@@ -221,7 +299,7 @@ section.active { display: block; }
 .sheet label.sheet-label { display: block; }
 .sheet label.sheet-label span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .sheet .inp.invalid { border-color: var(--red); }
-.field-error { color: #fca5a5; font-size: .74rem; margin-top: 4px; min-height: 0; }
+.field-error { color: var(--err-text); font-size: .74rem; margin-top: 4px; min-height: 0; }
 .field-error:empty { display: none; }
 .sheet-adv { margin-top: 14px; font-size: .78rem; color: var(--t2); }
 .sheet-adv summary { cursor: pointer; color: var(--mu); padding: 4px 0; }
@@ -294,7 +372,7 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
 .bill-sub { font-size: .8rem; color: var(--mu); margin-top: 4px; }
 
 /* ── Leaderboard ─────────────────────────────────────────────── */
-.lb-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid rgba(51,65,85,.4); }
+.lb-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .lb-row:last-child { border: none; }
 .lb-rank { width: 30px; text-align: center; font-weight: 800; font-size: .9rem; }
 .lb-name { flex: 1; font-size: .875rem; }
@@ -303,14 +381,14 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
 .lb-me { background: rgba(22,163,74,.08); border-radius: var(--radius-sm); }
 
 /* ── Decisions history ───────────────────────────────────────── */
-.dec-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(51,65,85,.3); font-size: .82rem; }
+.dec-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .82rem; }
 .dec-type { padding: 2px 8px; border-radius: 20px; font-size: .7rem; font-weight: 700; }
 .dec-ACCEPTED { background: rgba(22,163,74,.2); color: var(--green); }
 .dec-REJECTED { background: rgba(239,68,68,.2); color: var(--red); }
 .dec-DEFERRED { background: rgba(245,158,11,.2); color: var(--amber); }
 
 /* ── Settings ────────────────────────────────────────────────── */
-.settings-row { display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid rgba(51,65,85,.4); }
+.settings-row { display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .settings-row:last-child { border: none; }
 .settings-label { font-size: .875rem; font-weight: 500; }
 .settings-sub { font-size: .72rem; color: var(--mu); margin-top: 2px; }
@@ -350,7 +428,7 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
 .auth-title { font-size: 1rem; font-weight: 800; margin-bottom: 4px; }
 .auth-sub { font-size: .78rem; color: var(--mu); margin-bottom: 16px; }
 .auth-error {
-  display: none; font-size: .78rem; color: #fecaca;
+  display: none; font-size: .78rem; color: var(--err-text);
   background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.35);
   padding: 8px 10px; border-radius: 8px; margin-top: 10px;
 }
@@ -361,7 +439,7 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
   background: var(--surf); border: 1px solid var(--bd);
   padding: 11px 18px; border-radius: 10px; font-size: .82rem; font-weight: 500;
   transform: translateX(120%); opacity: 0; transition: all .3s;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.4); display: flex; align-items: center; gap: 8px;
+  box-shadow: 0 8px 30px var(--shadow); display: flex; align-items: center; gap: 8px;
   min-width: 220px;
 }
 .toast.show { transform: translateX(0); opacity: 1; }
@@ -374,7 +452,7 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
 
 /* ── Health suggestions ──────────────────────────────────────── */
 .health-tip {
-  font-size: .74rem; line-height: 1.45; color: #bbf7d0;
+  font-size: .74rem; line-height: 1.45; color: var(--ok-text2);
   background: rgba(34,197,94,.10); border-left: 3px solid #22c55e;
   border-radius: 6px; padding: 6px 9px; margin-top: 6px;
 }
@@ -382,7 +460,7 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
 .health-ico { font-size: 22px; }
 .health-dev { font-weight: 500; color: var(--mu); font-size: .72rem; margin-left: 6px; text-transform: none; letter-spacing: 0; }
 .health-text { font-size: .82rem; color: var(--t2); line-height: 1.45; }
-.device-health { font-size: .7rem; color: #86efac; margin-top: 3px; line-height: 1.35; }
+.device-health { font-size: .74rem; color: var(--ok-text); margin-top: 3px; line-height: 1.4; }
 .health-panel { margin-top: 14px; }
 
 /* ── Responsive ──────────────────────────────────────────────── */
@@ -392,6 +470,11 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
   .topbar { padding: 0 12px; }
   .content { padding: 14px; }
   .health-card { flex-wrap: wrap; }
+  .device-insights { padding: 12px; }
+  /* The top bar now also holds the bright-screen button. On a phone the round initial
+     gives way, so the name of the app stays on one line. */
+  .avatar { display: none; }
+  .topbar-right { gap: 8px; }
 }
 
 /* Phones, tablets and the Android app: the seven sections do not fit beside the logo
@@ -401,11 +484,11 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
 @media (max-width: 900px) {
   /* The header must not blur its backdrop here: an element with backdrop-filter becomes
      the anchor for position:fixed children, which pinned the bar to the header itself. */
-  .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: #1e293b; }
+  .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--surf); }
   .nav-tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 120;
     gap: 0; overflow: visible;
-    background: rgba(30,41,59,0.97); backdrop-filter: blur(12px);
+    background: var(--navbar); backdrop-filter: blur(12px);
     border-top: 1px solid var(--bd);
     padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px));
   }
@@ -415,7 +498,7 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .75rem; colo
   }
   .tab .tab-ico { font-size: 1.15rem; line-height: 1; }
   .tab:hover { background: transparent; color: var(--mu); }
-  .tab.active, .tab.active:hover { background: rgba(22,163,74,.15); color: #4ade80; }
+  .tab.active, .tab.active:hover { background: rgba(22,163,74,.15); color: var(--tab-on); }
   .notif-badge { top: 3px; right: calc(50% - 17px); }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   .toast-wrap { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); right: 12px; left: 12px; }
@@ -442,6 +525,7 @@ body.in-app .topbar { justify-content: flex-end; height: 48px; }
     <button class="tab" data-sec="settings" id="tab-settings"><span class="tab-ico">⚙</span><span class="tab-lbl">Settings</span></button>
   </nav>
   <div class="topbar-right">
+    <button id="theme-btn" class="btn btn-outline btn-sm theme-btn" type="button" title="Switch to the bright screen" aria-label="Switch to the bright screen">☀️</button>
     <span class="persona-chip" id="persona-chip"></span>
     <div class="avatar" id="av">?</div>
     <button id="logout-btn" class="btn btn-outline btn-sm" style="display:none">Logout</button>
@@ -457,6 +541,7 @@ body.in-app .topbar { justify-content: flex-end; height: 48px; }
     <div style="margin-bottom:14px"><input id="auth-pass" type="password" placeholder="Password"></div>
     <button id="auth-btn" class="btn btn-g" style="width:100%">Sign In</button>
     <div id="auth-error" class="auth-error"></div>
+    <button id="auth-theme-btn" class="btn btn-outline btn-sm" type="button" style="width:100%;margin-top:12px">☀️ Bright screen</button>
   </div>
 </div>
 
@@ -811,6 +896,10 @@ body.in-app .topbar { justify-content: flex-end; height: 48px; }
       <label class="toggle-switch"><input type="checkbox" id="toggle-notifs"><span class="toggle-slider"></span></label>
     </div>
     <div class="settings-row">
+      <div><div class="settings-label">Bright screen</div><div class="settings-sub">White background with dark text. Easier to read in daylight and in print.</div></div>
+      <label class="toggle-switch"><input type="checkbox" id="toggle-theme"><span class="toggle-slider"></span></label>
+    </div>
+    <div class="settings-row">
       <div><div class="settings-label">Daily Goal (kWh)</div><div class="settings-sub" id="goal-display">Not set</div></div>
       <div style="display:flex;gap:8px;align-items:center">
         <input type="number" id="daily-goal-input" placeholder="kWh" style="width:90px;padding:6px 10px;font-size:.8rem" step="0.5" min="0.5">
@@ -895,6 +984,67 @@ async function apiFetch(path, opts = {}) {
   }
   if (r.status === 204) return {};
   return r.json();
+}
+
+// ── Bright / dark screen ──────────────────────────────────────
+function currentTheme() { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+function applyTheme(theme, opts = {}) {
+  const light = theme === 'light';
+  if (light) document.documentElement.setAttribute('data-theme', 'light');
+  else document.documentElement.removeAttribute('data-theme');
+  try { localStorage.setItem('ww_theme', light ? 'light' : 'dark'); } catch (e) {}
+  const next = light ? 'Switch to the dark screen' : 'Switch to the bright screen';
+  const btn = document.getElementById('theme-btn');
+  if (btn) { btn.textContent = light ? '🌙' : '☀️'; btn.title = next; btn.setAttribute('aria-label', next); }
+  const authBtn = document.getElementById('auth-theme-btn');
+  if (authBtn) authBtn.textContent = light ? '🌙 Dark screen' : '☀️ Bright screen';
+  const sw = document.getElementById('toggle-theme');
+  if (sw) sw.checked = light;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#ffffff' : '#1e293b');
+  // Charts are drawn on a canvas, so they do not follow the stylesheet by themselves.
+  if (window.Chart) Object.values(Chart.instances || {}).forEach(c => { try { c.update('none'); } catch (e) {} });
+  // Inside the Android app, tell it, so its own bar and screens match. (Not when the
+  // app itself asked for the change, or the two would call each other for ever.)
+  if (!opts.fromApp) { try { window.WattWiseApp?.onThemeChanged?.(light ? 'light' : 'dark'); } catch (e) {} }
+}
+window.wwSetTheme = t => applyTheme(t === 'light' ? 'light' : 'dark', { fromApp: true });
+document.getElementById('theme-btn').addEventListener('click', () => applyTheme(currentTheme() === 'light' ? 'dark' : 'light'));
+document.getElementById('auth-theme-btn').addEventListener('click', () => applyTheme(currentTheme() === 'light' ? 'dark' : 'light'));
+document.getElementById('toggle-theme').addEventListener('change', e => applyTheme(e.target.checked ? 'light' : 'dark'));
+applyTheme(currentTheme(), { fromApp: true });      // paint the buttons for the theme chosen in <head>
+
+// Chart text and grid lines were fixed pale colours chosen for the dark screen. Just
+// before any chart is drawn, its neutral colours are replaced with the current theme's.
+function chartTheme() {
+  return currentTheme() === 'light'
+    ? { text: '#334155', grid: 'rgba(15,23,42,0.10)', surface: '#ffffff' }
+    : { text: '#94a3b8', grid: 'rgba(255,255,255,0.05)', surface: '#1e293b' };
+}
+if (window.Chart) {
+  const NEUTRAL_TEXT = /^(#(94a3b8|6b7280|9ca3af|334155|475569|cbd5e1|666|666666)|var\(--mu\))$/i;
+  const NEUTRAL_LINE = /^rgba\((255,\s*255,\s*255|15,\s*23,\s*42|0,\s*0,\s*0),\s*0?\.[01]\d*\)$/;
+  const SURFACES = /^#(1e293b|ffffff|fff|0f172a)$/i;
+  Chart.register({
+    id: 'wwTheme',
+    beforeUpdate(chart) {
+      const t = chartTheme();
+      const text = c => (c == null || (typeof c === 'string' && NEUTRAL_TEXT.test(c))) ? t.text : c;
+      const line = c => (c == null || (typeof c === 'string' && NEUTRAL_LINE.test(c))) ? t.grid : c;
+      const o = chart.options;
+      Object.values(o.scales || {}).forEach(sc => {
+        if (sc.ticks) sc.ticks.color = text(sc.ticks.color);
+        if (sc.title) sc.title.color = text(sc.title.color);
+        if (sc.grid) sc.grid.color = line(sc.grid.color);
+        if (sc.border) sc.border.color = line(sc.border.color);
+        if (sc.angleLines) sc.angleLines.color = line(sc.angleLines.color);
+        if (sc.pointLabels) sc.pointLabels.color = text(sc.pointLabels.color);
+      });
+      if (o.plugins?.legend?.labels) o.plugins.legend.labels.color = text(o.plugins.legend.labels.color);
+      if (chart.config.type === 'doughnut' || chart.config.type === 'pie') {
+        chart.data.datasets.forEach(d => { if (typeof d.borderColor === 'string' && SURFACES.test(d.borderColor)) d.borderColor = t.surface; });
+      }
+    },
+  });
 }
 
 // ── Navigation ────────────────────────────────────────────────
@@ -1121,7 +1271,7 @@ async function populatePersonaChip(u) {
   if (!chip) return;
   chip.textContent = u.persona_name;
   chip.style.background = colours[u.persona_name]?.[1] || 'rgba(139,92,246,.15)';
-  chip.style.color = colours[u.persona_name]?.[0] || '#8b5cf6';
+  chip.style.setProperty('--c', colours[u.persona_name]?.[0] || '#8b5cf6');
   chip.style.display = 'inline-flex';
 }
 
@@ -1343,13 +1493,27 @@ async function loadAlertPreview() {
   } catch {}
 }
 
+function ordinal(n) {
+  const v = n % 100;
+  return n + (['th', 'st', 'nd', 'rd'][(v - 20) % 10] || ['th', 'st', 'nd', 'rd'][v] || 'th');
+}
+// Where a home stands, in words. The server stores a percentile meaning "share of the
+// other homes this one beats" (rank 1 = 100). Shown as "Top (100 - percentile)%" it read
+// backwards: rank 1 became "Top 0%" and rank 49 of 51 became "Top 96%". From the rank
+// itself: the upper half is "Top N%", the lower half is the plain position.
+function standingLabel(rank, total) {
+  if (!rank || !total) return '';
+  if (rank * 2 <= total + 1) return `Top ${Math.max(1, Math.ceil(rank / total * 100))}%`;
+  return `${ordinal(rank)} of ${total}`;
+}
+
 async function loadHomeRankSnippet() {
   try {
     const ranks = await apiFetch('/rankings/me?period=DAILY&limit=1');
     if (ranks?.length) {
       const r = ranks[0];
       document.getElementById('h-rank').textContent = '#' + r.rank_position;
-      document.getElementById('h-percentile').textContent = 'Top ' + Math.max(0, (100 - r.percentile)).toFixed(0) + '%';
+      document.getElementById('h-percentile').textContent = standingLabel(r.rank_position, r.total_users) || '—';
     }
   } catch {}
 }
@@ -1511,25 +1675,46 @@ async function exportMyData() {
 }
 
 // ── DEVICES ───────────────────────────────────────────────────
+const _devicesById = {};
+function deviceTypeLabel(key) {
+  const hit = DEVICE_TYPES.find(t => t[0] === key);
+  if (hit) return hit[0] === 'other' ? '' : hit[1];
+  return key ? String(key).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : '';
+}
+// Shown only when the user opens "Technical details" inside a device.
+function deviceTechBlock(deviceId) {
+  const d = _devicesById[deviceId];
+  if (!d || !d.entity_id) return '';
+  return `<details class="device-tech"><summary>Technical details</summary>Sensor ID: <code>${san(d.entity_id)}</code></details>`;
+}
 async function loadDevices() {
   if (!homeId) return;
   try {
     const [devs] = await Promise.all([apiFetch('/homes/' + homeId + '/devices'), ensureHealthTips()]);
     const el = document.getElementById('device-list');
     if (!devs?.length) { el.innerHTML = '<div class="empty">No devices yet. Add one below.</div>'; return; }
-    el.innerHTML = devs.map(d => `
-      <div class="device-row" data-device-id="${d.id}" style="cursor:pointer" onclick="toggleDeviceInsights(${d.id}, this)">
+    // A row shows what a person calls the device: its name, the room, and the kind of
+    // appliance when the name does not already say it. The sensor's ID (for example
+    // sensor.kettle_a6d65f) and the internal type key are for support, not for the user.
+    el.innerHTML = devs.map(d => {
+      _devicesById[d.id] = d;
+      const kind = deviceTypeLabel(d.appliance_key);
+      const name = String(d.name || kind || 'Device');
+      const sub = [d.location, kind && !name.toLowerCase().replace(/\s+/g, '').includes(kind.toLowerCase().replace(/\s+/g, '')) ? kind : '']
+        .filter(Boolean).map(san).join(' · ');
+      const tip = (_healthByDevice[d.id] || [])[0];
+      return `
+      <div class="device-row" data-device-id="${d.id}" role="button" tabindex="0" onclick="toggleDeviceInsights(${d.id}, this)">
         <div class="device-icon" style="background:rgba(22,163,74,.15);color:var(--green)">${iconFor(d.appliance_key)}</div>
-        <div style="flex:1">
-          <div class="device-name">${san(d.name)}</div>
-          <div class="device-loc">${san(d.location || '')} · <code style="font-size:.68rem;color:var(--mu)">${san(d.entity_id)}</code></div>
-          ${(_healthByDevice[d.id] || [])[0] ? `<div class="device-health">💚 ${esc(_healthByDevice[d.id][0])}</div>` : ''}
+        <div class="device-main">
+          <div class="device-name">${san(name)}</div>
+          ${sub ? `<div class="device-loc">${sub}</div>` : ''}
         </div>
-        <span class="pill pill-g">${san(d.appliance_key)}</span>
-        <span style="margin-left:8px;color:var(--mu);font-size:.7rem" id="dev-expand-${d.id}">▾</span>
+        <span class="device-caret" id="dev-expand-${d.id}">▾</span>
+        ${tip ? `<div class="device-health">💚 ${esc(tip)}</div>` : ''}
       </div>
-      <div class="device-insights" id="dev-insights-${d.id}" style="display:none;padding:14px 18px;background:var(--surf2);border-top:1px solid var(--bd)"></div>
-    `).join('');
+      <div class="device-insights" id="dev-insights-${d.id}" style="display:none"></div>`;
+    }).join('');
   } catch (e) { toast('Devices failed: ' + e.message, 'error'); }
 }
 
@@ -1555,15 +1740,15 @@ async function toggleDeviceInsights(deviceId, rowEl) {
     ]);
 
     if (!profile && !standby) {
-      panel.innerHTML = '<div class="empty" style="padding:8px">No data yet for this device</div>' + healthBlock(deviceId);
+      panel.innerHTML = '<div class="empty" style="padding:8px">No data yet for this device</div>' + healthBlock(deviceId) + deviceTechBlock(deviceId);
       return;
     }
 
     const canvasId = 'profile-canvas-' + deviceId;
     panel.innerHTML = `
-      <div style="background:rgba(255,255,255,0.04);padding:12px 14px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:14px">
+      <div class="live-box">
         <div style="flex:0 0 auto">
-          <div style="font-size:.7rem;color:var(--mu);text-transform:uppercase;letter-spacing:.5px">Live wattage</div>
+          <div style="font-size:.7rem;color:var(--mu);text-transform:uppercase;letter-spacing:.5px">Using right now</div>
           <div id="live-watts-${deviceId}" style="font-size:1.5rem;font-weight:700;color:var(--mu)">— W</div>
           <div id="live-watts-sub-${deviceId}" style="font-size:.68rem;color:var(--mu);margin-top:2px">awaiting data…</div>
         </div>
@@ -1571,25 +1756,26 @@ async function toggleDeviceInsights(deviceId, rowEl) {
       </div>
       <div class="grid2" style="gap:14px">
         <div>
-          <div class="card-title" style="margin-bottom:8px">⏰ Hourly Profile (14d avg)</div>
+          <div class="card-title" style="margin-bottom:8px">⏰ Typical day (last 14 days)</div>
           ${profile ? `
             <div style="font-size:.75rem;color:var(--mu);margin-bottom:8px">
-              Avg ${profile.summary.avg_daily_kwh} kWh/day ·
-              ${profile.summary.peak_tariff_kwh_share_pct}% in peak tariff window
-              (${profile.summary.tariff_peak_window})
+              About ${profile.summary.avg_daily_kwh} kWh a day ·
+              ${profile.summary.peak_tariff_kwh_share_pct}% of it in peak-price hours
+              (${profile.summary.tariff_peak_window}). Each bar is one hour of the day.
             </div>
             <div class="chart-wrap" style="height:180px"><canvas id="${canvasId}"></canvas></div>
             <div style="font-size:.72rem;color:var(--mu);margin-top:6px">
-              Personal peak hours: ${(profile.summary.personal_peak_hours || []).map(h => `${String(h).padStart(2,'0')}:00`).join(', ') || '—'}
+              Used most at: ${(profile.summary.personal_peak_hours || []).map(h => `${String(h).padStart(2,'0')}:00`).join(', ') || '—'}
             </div>
-          ` : '<div class="empty" style="padding:8px">No hourly data</div>'}
+          ` : '<div class="empty" style="padding:8px">Not enough readings yet</div>'}
         </div>
         <div>
-          <div class="card-title" style="margin-bottom:8px">🔌 Standby Drain (14d)</div>
-          ${standby ? renderStandbyCard(standby) : '<div class="empty" style="padding:8px">No standby data</div>'}
+          <div class="card-title" style="margin-bottom:8px">🔌 Standby use (last 14 days)</div>
+          ${standby ? renderStandbyCard(standby) : '<div class="empty" style="padding:8px">Not enough readings yet</div>'}
         </div>
       </div>
       ${healthBlock(deviceId)}
+      ${deviceTechBlock(deviceId)}
     `;
 
     // Kick off live wattage polling (3-second interval)
@@ -1624,8 +1810,8 @@ async function toggleDeviceInsights(deviceId, rowEl) {
                   afterLabel: (ctx) => {
                     const p = profile.profile[ctx.dataIndex];
                     const tags = [];
-                    if (p.is_peak_tariff) tags.push('⚡ peak tariff');
-                    if (p.is_personal_peak) tags.push('⭐ personal peak');
+                    if (p.is_peak_tariff) tags.push('⚡ peak-price hour');
+                    if (p.is_personal_peak) tags.push('⭐ one of your busiest hours');
                     return tags.join(', ');
                   },
                 },
@@ -1656,8 +1842,8 @@ function renderStandbyCard(s) {
         <span style="font-size:.72rem;color:var(--mu)">${(s.standby_share_pct || 0).toFixed(1)}% of total</span>
       </div>
       <div style="font-size:.75rem;color:var(--mu);line-height:1.5">
-        Avg <strong style="color:var(--t2)">${(s.avg_daily_standby_kwh || 0).toFixed(3)} kWh/day</strong> in standby<br>
-        Annualised: <strong style="color:${colour}">${(s.annualised_standby_kwh || 0).toFixed(1)} kWh / £${(s.annualised_standby_cost_gbp || 0).toFixed(2)}</strong>
+        About <strong style="color:var(--t2)">${(s.avg_daily_standby_kwh || 0).toFixed(3)} kWh a day</strong> while on standby<br>
+        Over a year: <strong style="color:${colour}">${(s.annualised_standby_kwh || 0).toFixed(1)} kWh / £${(s.annualised_standby_cost_gbp || 0).toFixed(2)}</strong>
       </div>
       <div style="font-size:.72rem;color:var(--t2);margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)">
         ${san(s.advice || '')}
@@ -1688,7 +1874,7 @@ async function loadGoalStreak() {
       ['🎯 Target', (data.target_kwh || 0).toFixed(2) + ' kWh/day', 'var(--mu)'],
     ];
     document.getElementById('goal-streak-summary').innerHTML = tiles.map(([label, val, c]) => `
-      <div style="background:rgba(255,255,255,0.03);padding:10px 12px;border-radius:8px;border-left:3px solid ${c}">
+      <div style="background:var(--tint);padding:10px 12px;border-radius:8px;border-left:3px solid ${c}">
         <div style="font-size:.7rem;color:var(--mu);text-transform:uppercase;letter-spacing:.5px">${label}</div>
         <div style="font-size:1.1rem;font-weight:700;color:${c};margin-top:2px">${val}</div>
       </div>
@@ -2256,7 +2442,10 @@ async function loadRanking() {
     if (ranks?.length) {
       const r = ranks[0];
       document.getElementById('r-pos').textContent = '#' + (r.rank_position || '—');
-      document.getElementById('r-pct').textContent = 'Top ' + Math.max(0, (100 - (r.percentile || 100))).toFixed(0) + '% of community';
+      const standing = standingLabel(r.rank_position, r.total_users);
+      document.getElementById('r-pct').textContent = !standing ? 'Your place in the community'
+        : standing.startsWith('Top') ? `${standing} of the community (${r.rank_position} of ${r.total_users} homes)`
+        : `${standing} homes in the community`;
       document.getElementById('r-score').textContent = (r.overall_score || 0).toFixed(0);
       document.getElementById('score-ring').style.setProperty('--pct', r.overall_score || 50);
       document.getElementById('rk-efficiency').textContent = (r.efficiency_score || 0).toFixed(0) + '%';
@@ -2302,13 +2491,13 @@ async function loadLeaderboard() {
     const lb = await apiFetch('/rankings/leaderboard?period=' + period);
     const rows = lb?.leaderboard || [];
     const renderRow = r => {
-      const rankColour = r.rank <= 1 ? '#f59e0b' : r.rank <= 3 ? '#94a3b8' : 'var(--mu)';
+      const rankColour = r.rank <= 1 ? 'var(--amber)' : 'var(--mu)';
       // Peers are anonymised server-side (no names / raw kWh). is_me flags
       // the caller's own row so they can spot themselves in the community.
       return `<div class="lb-row ${r.is_me ? 'lb-me' : ''}">
         <div class="lb-rank" style="color:${rankColour}">${r.rank <= 3 ? ['🥇','🥈','🥉'][r.rank-1] : '#' + r.rank}</div>
         <div style="flex:1"><div class="lb-name">${san(r.label || ('Home #' + r.rank))}</div>
-          <div class="lb-kwh">Percentile ${(r.percentile || 0).toFixed(0)}</div></div>
+          <div class="lb-kwh">${standingLabel(r.rank, r.total_homes) || 'Score'}</div></div>
         <div class="lb-score" style="color:var(--green)">${(r.overall_score || 0).toFixed(0)}</div>
       </div>`;
     };
