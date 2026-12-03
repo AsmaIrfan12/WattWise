@@ -575,7 +575,9 @@ async def get_rankings(
     rows = result.all()
     rankings = [
         {
-            "rank": r.rank_position, "user_id": u.id, "user_name": u.name,
+            # total_homes: how many homes the rank is out of. It is the whole community
+            # for the period, also when a filter lists only some of the homes.
+            "rank": r.rank_position, "total_homes": r.total_users, "user_id": u.id, "user_name": u.name,
             "home": h.home_name, "score": r.overall_score,
             "efficiency": r.efficiency_score, "goal_adherence": r.goal_adherence_score,
             "decision_score": r.decision_response_score,
@@ -592,6 +594,7 @@ async def get_rankings(
             "period_end": period_end.isoformat(),
             "available_period_starts": available_dates,
             "row_count": len(rankings),
+            "total_homes": max((r["total_homes"] or 0 for r in rankings), default=0) or len(rankings),
         },
         "rankings": rankings,
     }
@@ -969,12 +972,16 @@ async def get_device_timeseries(
 
 
 @router.get("/analytics/community-benchmark")
-async def get_community_benchmark(request: Request, db: AsyncSession = Depends(get_db)):
+async def get_community_benchmark(request: Request, db: AsyncSession = Depends(get_db),
+                                  cohort: str = Query(default="all")):
     _require_admin(request)
-    home_ids_result = await db.execute(select(Home.id).where(Home.is_active == True).order_by(Home.id.asc()))
+    scope = CohortScope(cohort)
+    home_ids_result = await db.execute(
+        select(Home.id).where(Home.is_active == True, *scope.homes(Home.id)).order_by(Home.id.asc()))
     home_ids = list(home_ids_result.scalars().all())
 
-    target_date_result = await db.execute(select(func.max(HomeDailyTotal.day_date)))
+    target_date_result = await db.execute(
+        select(func.max(HomeDailyTotal.day_date)).where(*scope.homes(HomeDailyTotal.home_id)))
     target_date = target_date_result.scalar_one_or_none()
     if target_date is None:
         return _build_admin_community_snapshot(target_date=None, registered_home_count=len(home_ids), community_rows=[])
@@ -982,7 +989,8 @@ async def get_community_benchmark(request: Request, db: AsyncSession = Depends(g
     totals_result = await db.execute(
         select(HomeDailyTotal.home_id, HomeDailyTotal.total_kwh, HomeDailyTotal.total_cost_gbp)
         .join(Home, HomeDailyTotal.home_id == Home.id)
-        .where(HomeDailyTotal.day_date == target_date, Home.is_active == True)
+        .where(HomeDailyTotal.day_date == target_date, Home.is_active == True,
+               *scope.homes(HomeDailyTotal.home_id))
     )
     community_rows = [{"home_id": row.home_id, "total_kwh": float(row.total_kwh or 0),
                        "total_cost_gbp": float(row.total_cost_gbp or 0)}

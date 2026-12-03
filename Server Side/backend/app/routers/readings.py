@@ -42,6 +42,25 @@ async def _verify_device_access(db: AsyncSession, device_id: int, user_id: int) 
     return device
 
 
+async def _verify_device_read(db: AsyncSession, device_id: int, request: Request) -> Device:
+    """
+    Who may LOOK at a device's analysis: its owner, or an administrator.
+
+    The admin portal's per-user view (the magnifying glass on the Users tab) asks for a
+    participant's typical-day profile and standby use. Those requests were checked as if
+    the administrator owned the device, so they were always refused and the chart stayed
+    empty. Writing readings and changing devices remain owner-only.
+    """
+    if getattr(request.state, "is_admin", False):
+        device = (await db.execute(
+            select(Device).where(Device.id == device_id, Device.is_active)
+        )).scalar_one_or_none()
+        if not device:
+            raise HTTPException(status_code=404, detail="Device not found")
+        return device
+    return await _verify_device_access(db, device_id, _get_user_id(request))
+
+
 # ── Ingest ────────────────────────────────────────────────────
 
 @router.post("/", response_model=EnergyReadingResponse, status_code=201)
@@ -355,8 +374,7 @@ async def get_standby_analysis(
 
     The standby/active classification reuses EnergyAnalysisEngine.detect_usage_cycles.
     """
-    user_id = _get_user_id(request)
-    device = await _verify_device_access(db, device_id, user_id)
+    device = await _verify_device_read(db, device_id, request)
 
     since = datetime.utcnow() - timedelta(days=days)
     readings = await EnergyAnalysisEngine.get_device_readings_range(
@@ -419,8 +437,7 @@ async def get_hourly_profile(
     Useful for spotting habitual peak-hour usage and for "shift this load to
     off-peak" advice. Ported from the old getDeviceHourlyBreakdown controller.
     """
-    user_id = _get_user_id(request)
-    await _verify_device_access(db, device_id, user_id)
+    await _verify_device_read(db, device_id, request)
 
     since = datetime.utcnow() - timedelta(days=days)
 

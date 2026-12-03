@@ -44,7 +44,7 @@ async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (_token) headers['Authorization'] = `Bearer ${_token}`;
   const url = withAccountFilter(path, opts);
-  const filtered = url !== path;
+  const filtered = (opts.method || 'GET').toUpperCase() === 'GET' && /[?&]cohort=/.test(url);
   const askedFor = _cohort;
   const res = await fetch(`${API_BASE}${url}`, { headers, ...opts });
   // The filter was changed while this request was on its way: its answer belongs to the
@@ -162,6 +162,33 @@ function paintCohortLabels() {
   if (sw) sw.value = _cohort;
 }
 
+// Lists of accounts or devices to choose from. They are filled once when the portal
+// opens, so on a change of the filter they are emptied and filled again: with
+// "Synthetic only" chosen, the real home must not be offered in any of them.
+let _populateCompareTargets = null;
+function refreshAccountPickLists() {
+  const dd = document.getElementById('dd-device-select');
+  if (dd) { delete dd.dataset.loaded; dd.innerHTML = ''; }
+  const totals = document.getElementById('dd-totals');
+  if (totals) totals.textContent = '';
+  if (_populateCompareTargets) _populateCompareTargets();
+  populateExportUsers();
+  document.querySelectorAll('.user-drill-row').forEach(r => r.remove());
+}
+
+function ordinal(n) {
+  const v = n % 100;
+  return n + (['th', 'st', 'nd', 'rd'][(v - 20) % 10] || ['th', 'st', 'nd', 'rd'][v] || 'th');
+}
+// A home's standing in words. The stored percentile is "share of other homes beaten"
+// (rank 1 = 100), which read backwards when shown as "Top N%": the best home came out as
+// "Top 0%" and a home near the bottom as "Top 96%".
+function standingLabel(rank, total) {
+  if (!rank || !total) return '—';
+  if (rank * 2 <= total + 1) return `Top ${Math.max(1, Math.ceil(rank / total * 100))}%`;
+  return `${ordinal(rank)} of ${total}`;
+}
+
 function h(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -233,7 +260,7 @@ async function loadCampaigns() {
         <td>${h(describeTarget(c.target))}</td><td>${h(c.status)}</td>
         <td>${c.notifications_created}</td><td>${f.opened ?? '—'}</td><td>${f.decided ?? '—'}</td><td>${f.no_response ?? '—'}</td>
         <td>${f.response_rate == null ? '—' : f.response_rate + '%'}</td>
-        <td>${c.status === 'SCHEDULED' ? `<button class="btn-sm btn-outline" data-cancel-campaign="${c.id}">Cancel</button>` : '<span style="color:#9ca3af">View ▸</span>'}</td></tr>`;
+        <td>${c.status === 'SCHEDULED' ? `<button class="btn-sm btn-outline" data-cancel-campaign="${c.id}">Cancel</button>` : '<span style="color:var(--text-secondary)">View ▸</span>'}</td></tr>`;
     }).join('') : '<tr><td colspan="10" class="loading-row">No admin sends yet — use the Notifications tab</td></tr>';
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="10" class="loading-row">Error: ${h(err.message)}</td></tr>`;
@@ -261,7 +288,7 @@ async function showCampaign(id) {
     box.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
         <div><strong>${h(c.title)}</strong><div class="dx-note" style="max-width:none">${h(c.message)}</div></div>
-        <div style="font-size:12px;color:#9ca3af">${sc.delivered} not seen · ${sc.seen} seen · ${sc.opened} opened · ${sc.decided} responded</div>
+        <div style="font-size:12px;color:var(--text-secondary)">${sc.delivered} not seen · ${sc.seen} seen · ${sc.opened} opened · ${sc.decided} responded</div>
       </div>
       <div class="table-wrap"><table class="data-table">
         <thead><tr><th>Recipient</th><th>Status</th><th>Opened</th><th>Decision</th><th>What they did</th><th>Rating</th><th>Response time</th><th>kWh saved</th></tr></thead>
@@ -330,6 +357,7 @@ function initDecisionsUi() {
     _cohort = e.target.value;
     sessionStorage.setItem('ww_admin_show', _cohort);
     paintCohortLabels();
+    refreshAccountPickLists();
     const active = document.querySelector('.section.active')?.id?.replace('section-', '') || 'dashboard';
     navigateTo(active);
   });
@@ -409,7 +437,7 @@ async function loadHomes() {
       : '<span class="badge badge-diseng">Never seen</span>';
     tbody.innerHTML = res.homes.length ? res.homes.map(hm => `<tr>
         <td>${badge(hm.state)}</td>
-        <td>${h(hm.home_name)} <span style="color:#9ca3af">#${hm.home_id}</span></td>
+        <td>${h(hm.home_name)} <span style="color:var(--text-secondary)">#${hm.home_id}</span></td>
         <td>${h(hm.user_name)}${hm.is_synthetic ? ' <span class="tag-sim">synthetic</span>' : ''}<div class="dx-note">${h(hm.user_email)}</div></td>
         <td>${hm.feed === 'rpi' ? 'Raspberry Pi' : hm.feed === 'generator' ? 'Data generator' : '—'}</td>
         <td>${hm.mqtt_username ? h(hm.mqtt_username) + (hm.managed ? '' : ' <span class="tag-sim">legacy</span>') : '—'}</td>
@@ -481,7 +509,7 @@ async function submitHomeForm(e) {
     showHomeResult(
       `<strong>${h(res.home_name)}</strong> created as <strong>${h(res.mqtt_username)}</strong>.` +
       (res.temporary_app_password ? ` App login: <strong>${h(res.user_email)}</strong> / temporary password <strong>${h(res.temporary_app_password)}</strong>.` : ` App login: ${h(res.user_email)} (existing account).`) +
-      `<br>Paste this into the WattWise Publisher add-on on the participant's Raspberry Pi. <span style="color:#f59e0b">The MQTT password is shown only now.</span>`,
+      `<br>Paste this into the WattWise Publisher add-on on the participant's Raspberry Pi. <span style="color:var(--warning)">The MQTT password is shown only now.</span>`,
       res.publisher_yaml, `wattwise_publisher_${res.mqtt_username}.yaml`);
     loadHomes();
   } catch (err) {
@@ -524,7 +552,7 @@ function initHomesUi() {
       } else if (btn.dataset.homeAct === 'rotate') {
         if (!confirm(`Issue a new MQTT password for ${btn.dataset.name}? Its Raspberry Pi stops publishing until the new config is pasted in.`)) return;
         const res = await api(`/api/admin/homes/${id}/rotate-credentials`, { method: 'POST' });
-        showHomeResult(`New MQTT password issued for <strong>${h(res.mqtt_username)}</strong>. <span style="color:#f59e0b">Shown only now</span> — paste this config into the Pi and restart the add-on.`,
+        showHomeResult(`New MQTT password issued for <strong>${h(res.mqtt_username)}</strong>. <span style="color:var(--warning)">Shown only now</span> — paste this config into the Pi and restart the add-on.`,
           res.publisher_yaml, `wattwise_publisher_${res.mqtt_username}.yaml`);
       }
     } catch (err) { toast(err.message, 'error'); }
@@ -582,6 +610,45 @@ function toast(msg, type = 'info') {
 }
 
 // ── Chart helper ─────────────────────────────────────────────
+// Every chart was drawn with the dark theme's pale greys, so on the light theme the axis
+// numbers and legends were faint and the grid lines invisible. This plugin swaps the
+// neutral colours of ANY chart for the current theme's just before it is drawn.
+function chartTheme() {
+  return document.body.classList.contains('light-mode')
+    ? { text: '#334155', grid: 'rgba(15,23,42,0.10)', surface: '#ffffff' }
+    : { text: '#94a3b8', grid: 'rgba(255,255,255,0.06)', surface: '#111827' };
+}
+const _NEUTRAL_TEXT = /^#(94a3b8|6b7280|9ca3af|334155|475569|cbd5e1|e5e7eb|f1f5f9|666|666666)$/i;
+const _NEUTRAL_LINE = /^rgba\((255,\s*255,\s*255|15,\s*23,\s*42|0,\s*0,\s*0),\s*0?\.[01]\d*\)$/;
+const _SURFACES = /^#(111827|ffffff|fff|1a2234|0b0f1a)$/i;
+if (window.Chart) {
+  Chart.register({
+    id: 'wwTheme',
+    beforeUpdate(chart) {
+      const t = chartTheme();
+      const text = c => (c == null || (typeof c === 'string' && _NEUTRAL_TEXT.test(c))) ? t.text : c;
+      const line = c => (c == null || (typeof c === 'string' && _NEUTRAL_LINE.test(c))) ? t.grid : c;
+      const o = chart.options;
+      Object.values(o.scales || {}).forEach(s => {
+        if (s.ticks) s.ticks.color = text(s.ticks.color);
+        if (s.title) s.title.color = text(s.title.color);
+        if (s.grid) s.grid.color = line(s.grid.color);
+        if (s.border) s.border.color = line(s.border.color);
+        if (s.angleLines) s.angleLines.color = line(s.angleLines.color);
+        if (s.pointLabels) s.pointLabels.color = text(s.pointLabels.color);
+      });
+      if (o.plugins?.legend?.labels) o.plugins.legend.labels.color = text(o.plugins.legend.labels.color);
+      if (o.plugins?.title) o.plugins.title.color = text(o.plugins.title.color);
+      if (chart.config.type === 'doughnut' || chart.config.type === 'pie') {
+        chart.data.datasets.forEach(d => { if (typeof d.borderColor === 'string' && _SURFACES.test(d.borderColor)) d.borderColor = t.surface; });
+      }
+    },
+  });
+}
+function repaintChartsForTheme() {
+  Object.values(_charts).forEach(c => { try { c.update('none'); } catch { /* chart was removed */ } });
+}
+
 function destroyChart(id) {
   if (_charts[id]) { _charts[id].destroy(); delete _charts[id]; }
 }
@@ -792,10 +859,10 @@ async function loadTopRankings() {
     if (!rows.length) { el.innerHTML = '<div class="loading-row">No ranking data yet</div>'; return; }
     el.innerHTML = rows.slice(0, 5).map(r => `
       <div class="ranking-entry">
-        <div class="rank-badge rank-${r.rank <= 3 ? r.rank : 'n'}">${r.rank}</div>
+        <div class="rank-badge rank-${r.rank <= 3 ? r.rank : 'n'}" title="${h(standingLabel(r.rank, r.total_homes))} · ${r.rank} of ${r.total_homes || '?'} homes">${r.rank}</div>
         <div class="ranking-info">
           <div class="ranking-name">${DOMPurify.sanitize(r.home)}</div>
-          <div class="ranking-score">Score: ${(r.score || 0).toFixed(0)} · ${DOMPurify.sanitize(r.user_name)}</div>
+          <div class="ranking-score">${DOMPurify.sanitize(r.user_name)} · score ${(r.score || 0).toFixed(0)}</div>
         </div>
         <div class="ranking-kwh">${(r.total_kwh || 0).toFixed(1)} kWh</div>
       </div>`).join('');
@@ -832,9 +899,9 @@ async function loadNotifBreakdown() {
         ['Unread', s.unread ?? 0, '#ef4444'],
         ['Dismissed', s.dismissed ?? 0, '#94a3b8'],
       ].map(([label, v, c]) => `
-        <div style="background:rgba(255,255,255,0.03);padding:10px 12px;border-radius:8px;border-left:3px solid ${c}">
-          <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px">${label}</div>
-          <div style="font-size:22px;font-weight:700;color:${c};margin-top:2px">${v}</div>
+        <div style="background:var(--bg-surface-2);padding:10px 12px;border-radius:8px;border-left:3px solid ${c}">
+          <div style="font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px">${label}</div>
+          <div class="ink" style="font-size:22px;font-weight:700;--c:${c};margin-top:2px">${v}</div>
         </div>
       `).join('');
     }
@@ -882,7 +949,7 @@ async function loadNotifBreakdown() {
         tbody.innerHTML = data.top_users.map(u => `
           <tr>
             <td>${DOMPurify.sanitize(u.name)}</td>
-            <td><span style="font-size:11px;color:#94a3b8">${DOMPurify.sanitize(u.email)}</span></td>
+            <td><span style="font-size:11px;color:var(--text-secondary)">${DOMPurify.sanitize(u.email)}</span></td>
             <td style="text-align:right"><strong>${u.count}</strong></td>
           </tr>
         `).join('');
@@ -923,7 +990,7 @@ async function loadMqttBrokerStats() {
       const ok = data.broker_connected;
       statusEl.textContent = ok ? '● connected' : '● disconnected';
       statusEl.style.background = ok ? 'rgba(16,185,129,.18)' : 'rgba(239,68,68,.18)';
-      statusEl.style.color = ok ? '#10b981' : '#ef4444';
+      statusEl.style.color = ok ? 'var(--success)' : 'var(--danger)';
     }
 
     const m = data.metrics || {};
@@ -965,9 +1032,9 @@ async function loadMqttBrokerStats() {
     const grid = document.getElementById('mqtt-broker-grid');
     if (grid) {
       grid.innerHTML = tiles.map(([label, val, c]) => `
-        <div style="background:rgba(255,255,255,0.03);padding:10px 12px;border-radius:8px;border-left:3px solid ${c}">
-          <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px">${label}</div>
-          <div style="font-size:18px;font-weight:700;color:${c};margin-top:2px">${val}</div>
+        <div style="background:var(--bg-surface-2);padding:10px 12px;border-radius:8px;border-left:3px solid ${c}">
+          <div style="font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px">${label}</div>
+          <div class="ink" style="font-size:18px;font-weight:700;--c:${c};margin-top:2px">${val}</div>
         </div>
       `).join('');
     }
@@ -1228,7 +1295,7 @@ async function loadUsers(page = 1) {
           <td>
             <button class="btn-sm btn-outline" data-user-act="details" data-uid="${u.id}">Details</button>
             <button class="btn-sm btn-outline" data-user-act="toggle" data-uid="${u.id}">Toggle Notif</button>
-            <button class="btn-sm" title="Inline insights" data-user-act="drill" data-uid="${u.id}" data-name="${h(u.name)}">🔍</button>
+            <button class="btn-sm" title="Show this home's typical day: average energy used in each hour, and standby use" data-user-act="drill" data-uid="${u.id}" data-name="${h(u.name)}">🔍</button>
           </td>
         </tr>`;
     }).join('');
@@ -1313,7 +1380,7 @@ async function openUserPanel(userId) {
 
       <div class="detail-section">
         <div class="detail-section-title">Homes</div>
-        ${d.homes?.map(hm => `<div class="detail-row"><span class="detail-key">${h(hm.name)} <span style="color:#9ca3af">#${hm.id}</span></span><span class="detail-val">${h(hm.home_type)} · ${h(hm.num_occupants)} occupant(s)</span></div>
+        ${d.homes?.map(hm => `<div class="detail-row"><span class="detail-key">${h(hm.name)} <span style="color:var(--text-secondary)">#${hm.id}</span></span><span class="detail-val">${h(hm.home_type)} · ${h(hm.num_occupants)} occupant(s)</span></div>
           <div class="dx-note" style="max-width:none;margin:-2px 0 6px">${(hm.devices || []).map(dv => h(dv.name)).join(', ') || 'No devices'}</div>`).join('') || '<div class="detail-row"><span class="detail-key">No homes registered</span></div>'}
       </div>
 
@@ -1321,7 +1388,7 @@ async function openUserPanel(userId) {
         <div class="detail-section-title">Recent alerts and responses</div>
         ${(d.recent_notifications || []).map(n => `<div class="detail-row" style="align-items:flex-start">
             <span class="detail-key" style="max-width:62%">${h(n.title)}<div class="dx-note">${fmtWhen(n.created_at)} · ${n.source === 'ADMIN' ? 'admin send' : h(n.type)}${n.opened_at ? ' · opened' : n.read ? ' · seen' : ' · not seen'}</div>${n.health_tip ? `<div class="dx-note">💚 ${h(n.health_tip)}</div>` : ''}</span>
-            <span class="detail-val" style="text-align:right">${n.decision ? (DECISION_LABELS[n.decision.decision_type] || h(n.decision.decision_type)) + (n.decision.is_simulated ? ' <span class="tag-sim">simulated</span>' : '') : (n.requires_user_action ? '<span style="color:#f59e0b">no response</span>' : '—')}${n.decision?.action_taken ? `<div class="dx-note">${h(n.decision.action_taken)}</div>` : ''}</span>
+            <span class="detail-val" style="text-align:right">${n.decision ? (DECISION_LABELS[n.decision.decision_type] || h(n.decision.decision_type)) + (n.decision.is_simulated ? ' <span class="tag-sim">simulated</span>' : '') : (n.requires_user_action ? '<span style="color:var(--warning)">no response</span>' : '—')}${n.decision?.action_taken ? `<div class="dx-note">${h(n.decision.action_taken)}</div>` : ''}</span>
           </div>`).join('') || '<div class="detail-row"><span class="detail-key">No alerts yet</span></div>'}
       </div>
 
@@ -1379,7 +1446,7 @@ async function loadPersonas() {
       <div class="persona-card" data-persona="${DOMPurify.sanitize(p.name)}" data-persona-id="${p.id}">
         <div class="persona-name">${DOMPurify.sanitize(p.name)}</div>
         <div class="persona-label">USERS</div>
-        <div class="persona-count" style="color:${_personaColors[p.name] || '#6b7280'}">${p.user_count}</div>
+        <div class="persona-count ink" style="--c:${_personaColors[p.name] || '#6b7280'}">${p.user_count}</div>
         <div class="persona-desc">${DOMPurify.sanitize(p.description || '')}</div>
         <div style="margin-top:10px;display:flex;gap:6px">
           <button class="btn-sm" onclick="event.stopPropagation(); openPersonaMembers(${p.id}, '${(p.name || '').replace(/'/g, '\\\'')}');">View members</button>
@@ -1466,7 +1533,7 @@ async function openPersonaMembers(personaId, personaName) {
     tbody.innerHTML = members.map(m => `
       <tr>
         <td>${DOMPurify.sanitize(m.name)}</td>
-        <td><span style="font-size:11px;color:#94a3b8">${DOMPurify.sanitize(m.email)}</span></td>
+        <td><span style="font-size:11px;color:var(--text-secondary)">${DOMPurify.sanitize(m.email)}</span></td>
         <td><strong style="color:var(--brand)">${m.avg_overall_score?.toFixed(1) ?? '—'}</strong></td>
         <td>${m.avg_efficiency?.toFixed(0) ?? '—'}%</td>
         <td>${m.avg_adherence?.toFixed(0) ?? '—'}%</td>
@@ -1628,7 +1695,7 @@ async function initAdvancedComparison() {
   document.getElementById('compare-start').value = monthAgo;
   document.getElementById('compare-end').value = today;
 
-  const populateTargets = async () => {
+  const populateTargets = _populateCompareTargets = async () => {
     targetContainer.innerHTML = '<div style="padding:10px; color:var(--text-muted)">Loading...</div>';
     if (typeSelect.value === 'user') {
       const users = await api('/api/admin/users?limit=1000');
@@ -1834,7 +1901,7 @@ async function loadDevices() {
         <td>${DOMPurify.sanitize(d.device_name)}</td>
         <td>${DOMPurify.sanitize(d.home)}</td>
         <td>${DOMPurify.sanitize(d.user)}</td>
-        <td><code style="font-size:11px;color:#94a3b8">${DOMPurify.sanitize(d.entity_id || '—')}</code></td>
+        <td><code style="font-size:11px;color:var(--text-secondary)">${DOMPurify.sanitize(d.entity_id || '—')}</code></td>
         <td>${d.last_seen ? new Date(d.last_seen).toLocaleString('en-GB') : '—'}</td>
         <td>${d.last_power_watts != null ? `${d.last_power_watts.toFixed(1)} W` : '—'}</td>
         <td><button class="btn-sm btn-danger" onclick="adminDeleteDevice(${d.device_id})">Delete</button></td>
@@ -1981,12 +2048,26 @@ async function loadPipelineHealth() {
       ['Rankings', h.rankings], ['Personas', h.persona_run],
     ];
     el.innerHTML = stages.map(([name, s]) =>
-      `<span title="${s.at || 'no data'}"><span style="color:${s.stale ? '#ef4444' : '#10b981'}">●</span> ${name}: ${fmtAge(s.age_min)}</span>`
+      `<span title="${s.at || 'no data'}"><span style="color:${s.stale ? 'var(--danger)' : 'var(--success)'}">●</span> ${name}: ${fmtAge(s.age_min)}</span>`
     ).join('') + `<span style="opacity:.7">· ${(h.total_readings || 0).toLocaleString()} readings</span>`;
   } catch (err) { el.textContent = 'unavailable'; }
 }
 
 // ── Audit Log ─────────────────────────────────────────────────
+// What each recorded action means, shown when the pointer rests on its name.
+const AUDIT_ACTIONS = {
+  SEND_NOTIFICATION: 'An administrator sent an alert to one or more accounts',
+  ASSIGN_PERSONA: 'An administrator set an account\'s persona by hand',
+  TOGGLE_NOTIFICATIONS: 'An administrator switched alerts on or off for an account',
+  RESET_PASSWORD: 'An administrator reset an account\'s password',
+  BULK_OPERATION: 'An action applied to several accounts at once, or a recomputation',
+  RUN_CLASSIFIER: 'The persona grouping was run by hand',
+  SIMULATE_DECISIONS: 'Generated (not real) responses were created or flagged',
+  EXPORT_DATA: 'Participant data was downloaded',
+  TRIGGER_SMART_NOTIFICATIONS: 'The automatic alert check was started by hand',
+  UPDATE_USER_BUDGET: 'An administrator changed an account\'s goal or budget',
+  DELETE_DEVICE: 'An administrator removed a device',
+};
 async function loadAuditLog() {
   const tbody = document.getElementById('audit-tbody');
   tbody.innerHTML = '<tr><td colspan="6" class="loading-row">Loading…</td></tr>';
@@ -2003,9 +2084,9 @@ async function loadAuditLog() {
       <tr>
         <td>${new Date(l.created_at).toLocaleString('en-GB')}</td>
         <td>${l.admin_user_id || '—'}</td>
-        <td><code style="font-size:11px;color:#60a5fa">${DOMPurify.sanitize(l.action_type)}</code></td>
+        <td><code style="font-size:11px;color:var(--info)" title="${h(AUDIT_ACTIONS[l.action_type] || '')}">${DOMPurify.sanitize(l.action_type)}</code></td>
         <td>${l.target_user_id || '—'}</td>
-        <td><span style="font-size:11px;color:#94a3b8">${l.details ? JSON.stringify(l.details).slice(0,80) : '—'}</span></td>
+        <td><span style="font-size:11px;color:var(--text-secondary)">${l.details ? JSON.stringify(l.details).slice(0,80) : '—'}</span></td>
         <td>${DOMPurify.sanitize(l.ip_address || '—')}</td>
       </tr>`).join('');
   } catch (err) {
@@ -2015,6 +2096,38 @@ async function loadAuditLog() {
 
 // ── Rankings ──────────────────────────────────────────────────
 let _rankingsAvailableDates = [];
+let _rankingRows = [];
+let _rankingSort = { key: 'rank', dir: 1 };
+
+function renderRankingRows() {
+  const tbody = document.getElementById('rankings-tbody');
+  if (!tbody) return;
+  const { key, dir } = _rankingSort;
+  const rows = [..._rankingRows].sort((a, b) => {
+    const x = a[key], y = b[key];
+    const cmp = (typeof x === 'string' || typeof y === 'string')
+      ? String(x ?? '').localeCompare(String(y ?? ''))
+      : (x ?? Infinity) - (y ?? Infinity);
+    return (cmp || (a.rank - b.rank)) * dir;
+  });
+  document.querySelectorAll('#rankings-table thead th[data-sort]').forEach((th, i) => {
+    const on = th.dataset.sort === key && (key !== 'rank' || i === 0);
+    th.classList.toggle('sorted', on);
+    th.textContent = th.textContent.replace(/ [▲▼]$/, '') + (on ? (dir === 1 ? ' ▲' : ' ▼') : '');
+  });
+  tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>#${r.rank}</strong>${r.total_homes ? `<span class="rank-of">of ${r.total_homes}</span>` : ''}</td>
+        <td>${DOMPurify.sanitize(r.home)}</td>
+        <td>${DOMPurify.sanitize(r.user_name)}</td>
+        <td><strong style="color:var(--brand)">${(r.total_kwh || 0).toFixed(2)}</strong></td>
+        <td>£${(r.cost_gbp || 0).toFixed(2)}</td>
+        <td>${(r.score || 0).toFixed(1)}</td>
+        <td>${(r.efficiency || 0).toFixed(0)}%</td>
+        <td>${(r.goal_adherence || 0).toFixed(0)}%</td>
+        <td>${h(standingLabel(r.rank, r.total_homes))}</td>
+      </tr>`).join('');
+}
 
 function _formatRankingsRange(meta) {
   if (!meta) return '';
@@ -2056,25 +2169,21 @@ async function loadRankings(targetDate = null) {
     _populateRankingsDateDropdown(_rankingsAvailableDates, meta.period_start);
 
     if (titleEl) titleEl.textContent = `Community Rankings (${period.charAt(0) + period.slice(1).toLowerCase()})`;
-    if (metaEl) metaEl.textContent = _formatRankingsRange(meta) || 'No data for selected period';
+    // With a filter on, fewer homes are listed but each keeps its place among all homes.
+    const all = meta.total_homes || rows[0]?.total_homes || meta.row_count;
+    const shown = _cohort === 'all' || !rows.length ? ''
+      : ` · showing ${rows.length} of ${all} (${COHORT_LABELS[_cohort]} only; each home keeps its place among all ${all})`;
+    if (metaEl) metaEl.textContent = (_formatRankingsRange({ ...meta, row_count: all }) || 'No data for selected period') + shown;
 
     if (!rows.length) {
+      _rankingRows = [];
       tbody.innerHTML = '<tr><td colspan="9" class="loading-row">No data for selected period — click ⚙ Recompute or select another date</td></tr>';
       return;
     }
 
-    tbody.innerHTML = rows.map(r => `
-      <tr>
-        <td><strong>#${r.rank}</strong></td>
-        <td>${DOMPurify.sanitize(r.home)}</td>
-        <td>${DOMPurify.sanitize(r.user_name)}</td>
-        <td><strong style="color:var(--brand)">${(r.score || 0).toFixed(1)}</strong></td>
-        <td>${(r.efficiency || 0).toFixed(0)}%</td>
-        <td>${(r.goal_adherence || 0).toFixed(0)}%</td>
-        <td>${(r.total_kwh || 0).toFixed(2)}</td>
-        <td>£${(r.cost_gbp || 0).toFixed(2)}</td>
-        <td>${r.percentile != null ? `${r.percentile.toFixed(0)}th` : '—'}</td>
-      </tr>`).join('');
+    _rankingRows = rows;
+    _rankingSort = { key: 'rank', dir: 1 };          // a new period always opens in rank order
+    renderRankingRows();
   } catch (err) { toast('Rankings load failed: ' + err.message, 'error'); }
 }
 
@@ -2121,9 +2230,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (localStorage.getItem('wattwise_admin_theme') === 'light') {
       document.body.classList.add('light-mode');
       themeBtn.textContent = '🌙';
+      themeBtn.title = 'Switch to the dark screen';
     } else {
       document.body.classList.remove('light-mode');
       themeBtn.textContent = '☀️';
+      themeBtn.title = 'Switch to the bright (light) screen';
     }
   };
   initTheme();
@@ -2131,6 +2242,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     const isLight = document.body.classList.toggle('light-mode');
     localStorage.setItem('wattwise_admin_theme', isLight ? 'light' : 'dark');
     themeBtn.textContent = isLight ? '🌙' : '☀️';
+    themeBtn.title = isLight ? 'Switch to the dark screen' : 'Switch to the bright (light) screen';
+    repaintChartsForTheme();
   });
 
   // Clock
@@ -2241,6 +2354,13 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btn-rankings-prev')?.addEventListener('click', () => _stepRanking(-1));
   document.getElementById('btn-rankings-next')?.addEventListener('click', () => _stepRanking(+1));
   document.getElementById('btn-rankings-latest')?.addEventListener('click', () => loadRankings());
+  document.querySelector('#rankings-table thead')?.addEventListener('click', e => {
+    const th = e.target.closest('th[data-sort]');
+    if (!th || !_rankingRows.length) return;
+    const key = th.dataset.sort;
+    _rankingSort = { key, dir: _rankingSort.key === key ? -_rankingSort.dir : 1 };
+    renderRankingRows();
+  });
   document.getElementById('btn-rankings-recompute')?.addEventListener('click', async () => {
     const period = document.getElementById('rankings-period')?.value || 'ALL';
     if (!confirm(`Recompute ${period} rankings over full history? This rewrites the rankings table.`)) return;
@@ -2312,8 +2432,8 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (!rows.length) { toast('No data to export', 'info'); return; }
       downloadCsv(
         `wattwise-rankings-${period.toLowerCase()}-${resp.meta.period_start}.csv`,
-        ['rank', 'home', 'user', 'score', 'efficiency', 'goal_adherence', 'total_kwh', 'cost_gbp', 'percentile'],
-        rows.map(r => [r.rank, r.home, r.user_name, r.score, r.efficiency, r.goal_adherence, r.total_kwh, r.cost_gbp, r.percentile]),
+        ['rank', 'homes_ranked', 'home', 'user', 'total_kwh', 'cost_gbp', 'score', 'efficiency', 'goal_adherence', 'standing', 'percentile'],
+        rows.map(r => [r.rank, r.total_homes, r.home, r.user_name, r.total_kwh, r.cost_gbp, r.score, r.efficiency, r.goal_adherence, standingLabel(r.rank, r.total_homes), r.percentile]),
       );
       toast('CSV downloaded', 'success');
     } catch (err) { toast('Export failed: ' + err.message, 'error'); }
@@ -2614,7 +2734,7 @@ async function toggleUserDrill(userId, userName, btnEl) {
   const drill = document.createElement('tr');
   drill.className = 'user-drill-row';
   const colCount = rowEl.children.length;
-  drill.innerHTML = `<td colspan="${colCount}" style="padding:0;background:rgba(255,255,255,0.02)">
+  drill.innerHTML = `<td colspan="${colCount}" style="padding:0;background:var(--bg-surface-2)">
     <div id="user-drill-${userId}" style="padding:14px 18px">
       <div class="loading-row">Loading insights for ${DOMPurify.sanitize(userName || 'user')}…</div>
     </div>
@@ -2625,7 +2745,7 @@ async function toggleUserDrill(userId, userName, btnEl) {
     // Use the per-user details endpoint for headline stats
     const det = await api(`/api/admin/users/${userId}/details`).catch(() => null);
     const homes = det?.homes || [];
-    const allDevices = homes.flatMap(h => (h.devices || []).map(d => ({ ...d, home_name: h.home_name })));
+    const allDevices = homes.flatMap(h => (h.devices || []).map(d => ({ ...d, home_name: h.home_name || h.name || '' })));
 
     if (!allDevices.length) {
       document.getElementById(`user-drill-${userId}`).innerHTML =
@@ -2640,11 +2760,17 @@ async function toggleUserDrill(userId, userName, btnEl) {
       api(`/api/readings/${targetDevice.id}/hourly-profile?days=14`).catch(() => null),
       api(`/api/readings/${targetDevice.id}/standby?days=14`).catch(() => null),
     ]);
+    if (!profile) {
+      // Say so instead of leaving an empty chart under a heading.
+      document.getElementById(`user-drill-${userId}`).innerHTML =
+        '<div class="loading-row">The typical-day profile could not be loaded for this home.</div>';
+      return;
+    }
 
     const summaryHtml = profile ? `
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:8px">
-        14-day avg: ${profile.summary.avg_daily_kwh} kWh/day ·
-        ${profile.summary.peak_tariff_kwh_share_pct}% in peak tariff
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">
+        Average over the 14 days: ${profile.summary.avg_daily_kwh} kWh a day ·
+        ${profile.summary.peak_tariff_kwh_share_pct}% of it used in peak-price hours
       </div>
     ` : '';
 
@@ -2652,10 +2778,10 @@ async function toggleUserDrill(userId, userName, btnEl) {
       const colour = standby.severity === 'critical' ? '#ef4444'
                   : standby.severity === 'warning'  ? '#f59e0b' : '#10b981';
       return `
-        <div style="border-left:3px solid ${colour};padding:8px 12px;margin-top:8px;background:rgba(255,255,255,0.02);border-radius:6px">
+        <div style="border-left:3px solid ${colour};padding:8px 12px;margin-top:8px;background:var(--bg-surface);border-radius:6px">
           <div style="font-weight:600;font-size:13px">Standby: ${(standby.standby_kwh || 0).toFixed(3)} kWh
             (${(standby.standby_share_pct || 0).toFixed(1)}% of total)</div>
-          <div style="font-size:11px;color:#94a3b8;margin-top:2px">
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:2px">
             Annualised: ${(standby.annualised_standby_kwh || 0).toFixed(1)} kWh / £${(standby.annualised_standby_cost_gbp || 0).toFixed(2)}
             — ${DOMPurify.sanitize(standby.advice || '')}
           </div>
@@ -2667,11 +2793,17 @@ async function toggleUserDrill(userId, userName, btnEl) {
       <select id="udrill-device-${userId}" class="select-sm" style="margin-bottom:10px">
         ${allDevices.map(d => `<option value="${d.id}">${DOMPurify.sanitize(d.home_name)} · ${DOMPurify.sanitize(d.name)}</option>`).join('')}
       </select>
-    ` : `<div style="font-size:12px;color:#94a3b8;margin-bottom:8px">${DOMPurify.sanitize(targetDevice.home_name)} · ${DOMPurify.sanitize(targetDevice.name)}</div>`;
+    ` : `<div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">${DOMPurify.sanitize(targetDevice.home_name)} · ${DOMPurify.sanitize(targetDevice.name)}</div>`;
 
     document.getElementById(`user-drill-${userId}`).innerHTML = `
       ${deviceSelector}
-      <div class="card-title" style="font-size:13px;margin-bottom:6px">⏰ Hourly Profile (14 days)</div>
+      <div class="card-title" style="font-size:13px;margin-bottom:4px">⏰ Typical day: average energy used in each hour (last 14 days)</div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;line-height:1.5;max-width:860px">
+        One bar per hour of the day, 00:00 to 23:00. Each bar is the energy this device used in that hour, averaged over the last 14 days, so it shows <em>when</em> in the day the device is normally used.
+        <span style="white-space:nowrap"><span style="color:var(--danger)">■</span> peak-price hours (16:00–19:00)</span>
+        <span style="white-space:nowrap"><span style="color:#8b5cf6">■</span> this device's own busiest hours</span>
+        <span style="white-space:nowrap"><span style="color:var(--success)">■</span> other hours</span>
+      </div>
       ${summaryHtml}
       <canvas id="udrill-canvas-${userId}" height="80"></canvas>
       ${standbyHtml}

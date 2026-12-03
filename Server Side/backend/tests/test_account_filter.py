@@ -67,7 +67,7 @@ FILTERED_VIEWS = [
     admin.get_personas_history, admin.get_rankings, admin.get_decision_analytics,
     admin.get_energy_analytics, admin.get_device_timeseries, admin.get_persona_comparison,
     admin.get_user_interaction_stats, admin.get_device_status, admin.get_energy_sankey,
-    admin.get_anomalies, admin.get_admin_notifications_breakdown,
+    admin.get_anomalies, admin.get_admin_notifications_breakdown, admin.get_community_benchmark,
     admin_decisions.list_decisions, admin_decisions.notification_funnel, admin_decisions.list_campaigns,
     admin_decisions.get_campaign, admin_homes.homes_status,
 ]
@@ -85,7 +85,7 @@ class TestEveryTabHonoursTheFilter:
         admin.get_dashboard, admin.list_personas, admin.get_persona_users, admin.get_personas_history,
         admin.get_energy_analytics, admin.get_device_timeseries, admin.get_persona_comparison,
         admin.get_user_interaction_stats, admin.get_device_status, admin.get_energy_sankey,
-        admin.get_anomalies, admin.get_admin_notifications_breakdown,
+        admin.get_anomalies, admin.get_admin_notifications_breakdown, admin.get_community_benchmark,
     ], ids=lambda f: f.__name__)
     def test_every_query_in_the_view_is_scoped(self, view):
         """Accepting the parameter is not enough: each data query must use it."""

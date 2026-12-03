@@ -170,6 +170,7 @@ async def get_leaderboard(
         is_me = (r.user_id == user_id)
         return {
             "rank": r.rank_position,
+            "total_homes": r.total_users,
             "label": "You" if is_me else f"Home #{r.rank_position}",
             "overall_score": r.overall_score,
             "efficiency_score": r.efficiency_score,

@@ -55,9 +55,33 @@ body.light-mode {
   --border:         #e2e8f0;
   --text-primary:   #0f172a;
   --text-secondary: #475569;
-  --text-muted:     #64748b;
-  --brand-glow:     rgba(59,130,246,0.15);
+  --text-muted:     #55637a;
+  --brand:          #1d4ed8;
+  --brand-hover:    #1e40af;
+  --brand-glow:     rgba(29,78,216,0.15);
+  /* Accent colours double as text colours (badges, figures, links). The dark theme's
+     bright shades are too pale to read on white, so the light theme uses deeper ones. */
+  --success:        #047857;
+  --warning:        #9a3f0b;
+  --danger:         #b91c1c;
+  --info:           #1d4ed8;
+  --persona-eco:    #047857;
+  --persona-improve:#1d4ed8;
+  --persona-steady: #6d28d9;
+  --persona-high:   #9a3f0b;
+  --persona-diseng: #4b5563;
 }
+/* Figures whose colour comes from the script (persona counts, broker and alert totals)
+   pass it in --c. On white the same hue is mixed with black so it stays readable. */
+.ink { color: var(--c, var(--text-primary)); }
+body.light-mode .ink { color: color-mix(in srgb, var(--c, #0f172a) 55%, #000); }
+body.light-mode .rank-n { color: var(--text-primary); }
+/* Sortable table headings (Rankings). */
+.data-table thead th[data-sort] { cursor: pointer; user-select: none; white-space: nowrap; }
+.data-table thead th[data-sort]:hover { color: var(--text-primary); }
+.data-table thead th[data-sort].sorted { color: var(--brand); }
+.rank-of { font-size: 11px; font-weight: 500; color: var(--text-secondary); margin-left: 3px; }
+.card-note { font-size: 12px; color: var(--text-secondary); padding: 0 4px 12px; line-height: 1.5; max-width: 900px; }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
