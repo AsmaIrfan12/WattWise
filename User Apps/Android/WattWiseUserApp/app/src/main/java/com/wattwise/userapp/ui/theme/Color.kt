@@ -19,7 +19,7 @@ val WattDangerLight  = Color(0xFFFEE2E2)
 val WattPeak         = Color(0xFFF97316)  // Orange — peak tariff
 
 // ── Material 3 Light Scheme ──
-val md_theme_light_primary = WattGreen
+val md_theme_light_primary = WattGreenDark   // 5:1 against white, as text and as a bar
 val md_theme_light_onPrimary = Color.White
 val md_theme_light_primaryContainer = WattGreenLight
 val md_theme_light_onPrimaryContainer = Color(0xFF002010)
@@ -27,14 +27,14 @@ val md_theme_light_secondary = WattBlue
 val md_theme_light_onSecondary = Color.White
 val md_theme_light_secondaryContainer = WattBlueLight
 val md_theme_light_onSecondaryContainer = Color(0xFF001829)
-val md_theme_light_background = Color(0xFFF0F4F0)
+val md_theme_light_background = Color(0xFFF1F5F9)
 val md_theme_light_onBackground = Color(0xFF111827)
 val md_theme_light_surface = Color.White
 val md_theme_light_onSurface = Color(0xFF111827)
-val md_theme_light_surfaceVariant = Color(0xFFDCE9DC)
+val md_theme_light_surfaceVariant = Color(0xFFE2E8F0)
 val md_theme_light_onSurfaceVariant = Color(0xFF374151)
-val md_theme_light_outline = Color(0xFF6B7280)
-val md_theme_light_error = WattDanger
+val md_theme_light_outline = Color(0xFF64748B)
+val md_theme_light_error = Color(0xFFB91C1C)
 val md_theme_light_onError = Color.White
 val md_theme_light_errorContainer = WattDangerLight
 

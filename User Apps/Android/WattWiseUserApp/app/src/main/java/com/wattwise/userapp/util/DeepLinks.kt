@@ -49,6 +49,15 @@ object DeepLinks {
     const val BACK_JS =
         "(function(){try{return !!(window.wwHandleBack&&window.wwHandleBack());}catch(e){return false;}})()"
 
+    /**
+     * Script that puts the dashboard on the bright or the dark screen, to match the app.
+     * Built from a yes/no only; an older page without the hook ignores it.
+     */
+    fun themeJs(light: Boolean): String {
+        val theme = if (light) "light" else "dark"
+        return "(function(){try{window.wwSetTheme&&window.wwSetTheme('$theme');}catch(e){}})()"
+    }
+
     /** True when the dashboard's answer to [BACK_JS] says it handled Back itself. */
     fun dashboardHandledBack(jsResult: String?): Boolean = jsResult?.trim() == "true"
 

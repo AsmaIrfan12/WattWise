@@ -10,6 +10,7 @@ import timber.log.Timber
  *   window.WattWiseApp?.navigateTo("goals")
  *   window.WattWiseApp?.onLogout()            // the dashboard signed out / session expired
  *   window.WattWiseApp?.onTokenChanged(jwt)   // the dashboard signed in by itself
+ *   window.WattWiseApp?.onThemeChanged("light") // the dashboard's bright/dark button was used
  *
  * The last two keep the app's own session in step with the page. Without them the app
  * kept an old token, put it back into the page on every load, and the background alert
@@ -21,7 +22,8 @@ class WattWiseJsBridge(
     private val onTabNavigation: (String) -> Unit,
     private val onLogoutRequest: () -> Unit,
     private val onTokenChange: (String) -> Unit,
-    private val appVersion: String
+    private val appVersion: String,
+    private val onThemeChange: (Boolean) -> Unit = {}
 ) {
 
     /** Valid tab names: home, energy, devices, notifications, goals, ranking, settings */
@@ -41,6 +43,16 @@ class WattWiseJsBridge(
     fun onTokenChanged(token: String?) {
         val t = token?.trim().orEmpty()
         if (DeepLinks.looksLikeJwt(t)) onTokenChange(t) else Timber.w("JS bridge: token ignored (not a JWT)")
+    }
+
+    /** The dashboard's own button switched the screen: the app's screens follow it. */
+    @JavascriptInterface
+    fun onThemeChanged(theme: String?) {
+        when (theme) {
+            "light" -> onThemeChange(true)
+            "dark" -> onThemeChange(false)
+            else -> Timber.w("JS bridge: unknown theme ignored")
+        }
     }
 
     @JavascriptInterface

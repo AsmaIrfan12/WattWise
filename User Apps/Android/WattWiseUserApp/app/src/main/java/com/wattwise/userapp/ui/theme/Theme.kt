@@ -1,12 +1,12 @@
 package com.wattwise.userapp.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -55,28 +55,42 @@ private val DarkColorScheme = darkColorScheme(
 
 /**
  * WattWise Compose theme.
- * Defaults to dark mode (energy monitoring UI is dark).
+ *
+ * Dark unless the user chose the bright screen (Settings, the sign-in screen, or the
+ * dashboard's own button). [onSetLightTheme] stores that choice; every screen reaches it
+ * through [LocalSetLightTheme] and reads the hand-drawn colours from [LocalWattPalette].
  */
 @Composable
 fun WattWiseTheme(
-    darkTheme: Boolean = true, // WattWise defaults to dark — energy dashboards look best dark
+    darkTheme: Boolean = true,
+    onSetLightTheme: (Boolean) -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     val view = LocalView.current
     if (!view.isInEditMode) {
-        SideEffect {
+        // The top bar is green in both themes, so the status bar is green with white icons.
+        // (An effect with a key, not a SideEffect: it must run before a screen's own
+        // PlainStatusBar, and keyed effects run in the order the screen is composed.)
+        DisposableEffect(colorScheme) {
             val window = (view.context as Activity).window
+            @Suppress("DEPRECATION")
             window.statusBarColor = colorScheme.primary.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            onDispose { }
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = WattWiseTypography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalWattPalette provides if (darkTheme) DarkWattPalette else LightWattPalette,
+        LocalSetLightTheme provides onSetLightTheme,
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = WattWiseTypography,
+            content = content
+        )
+    }
 }
 

@@ -11,13 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wattwise.userapp.ui.theme.WattGreen
-import com.wattwise.userapp.ui.theme.WattBlue
+import com.wattwise.userapp.ui.theme.LocalWattPalette
+import com.wattwise.userapp.ui.theme.PlainStatusBar
 import com.wattwise.userapp.util.Constants
 import kotlinx.coroutines.delay
 
@@ -34,6 +34,9 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
         label = "splash_fade"
     )
 
+    val palette = LocalWattPalette.current
+    PlainStatusBar(palette.heroTop)
+
     LaunchedEffect(Unit) {
         startAnimation = true
         delay(2000)
@@ -46,8 +49,8 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF0F172A),   // Slate dark
-                        Color(0xFF15803D),   // WattGreen
+                        palette.heroTop,
+                        palette.heroBottom,
                     )
                 )
             ),
@@ -72,7 +75,7 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                 text = "WattWise",
                 fontSize = 36.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = palette.onHero
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -81,7 +84,7 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
             Text(
                 text = "Track. Save. Compete.",
                 fontSize = 15.sp,
-                color = Color.White.copy(alpha = 0.75f)
+                color = palette.onHeroSoft
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -89,14 +92,14 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
             Text(
                 text = "Smart Energy Monitoring",
                 fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.55f)
+                color = palette.onHeroFaint
             )
 
             Spacer(modifier = Modifier.height(48.dp))
 
             CircularProgressIndicator(
                 modifier = Modifier.size(28.dp),
-                color = WattGreen,
+                color = if (palette.isLight) palette.accent else WattGreen,
                 strokeWidth = 2.dp
             )
 
@@ -105,7 +108,7 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
             Text(
                 text = "v${Constants.APP_VERSION}",
                 fontSize = 11.sp,
-                color = Color.White.copy(alpha = 0.5f)
+                color = palette.onHeroFaint
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -113,7 +116,7 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
             Text(
                 text = "Developed by ${Constants.DEVELOPER_CREDIT}",
                 fontSize = 10.sp,
-                color = Color.White.copy(alpha = 0.4f),
+                color = palette.onHeroFaint,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )

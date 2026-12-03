@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +86,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.wattwise.userapp.BuildConfig
+import com.wattwise.userapp.ui.theme.LocalSetLightTheme
+import com.wattwise.userapp.ui.theme.LocalWattPalette
 import com.wattwise.userapp.util.DeepLinks
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -126,6 +129,16 @@ fun MainScreen(
     var pageReady by remember { mutableStateOf(false) }
     // The server address the WebView was last told to load from.
     var loadedServer by remember { mutableStateOf<String?>(null) }
+
+    // ── Bright / dark screen: the app and the dashboard page stay the same ──
+    // The app tells the page which one is on (after each load and whenever it changes);
+    // the page's own button tells the app through the bridge.
+    val isLight = LocalWattPalette.current.isLight
+    val isLightNow by rememberUpdatedState(isLight)
+    val setLightTheme by rememberUpdatedState(LocalSetLightTheme.current)
+    LaunchedEffect(isLight, pageReady) {
+        if (pageReady) webViewRef?.evaluateJavascript(DeepLinks.themeJs(isLight), null)
+    }
 
     // Coming back to this screen after a failed load (e.g. from Settings, with a
     // corrected address) should try again, not show the old error.
@@ -330,7 +343,8 @@ fun MainScreen(
                                         onTokenChange = { token ->
                                             viewModel.onWebTokenChanged(token)
                                         },
-                                        appVersion = BuildConfig.VERSION_NAME
+                                        appVersion = BuildConfig.VERSION_NAME,
+                                        onThemeChange = { light -> setLightTheme(light) }
                                     ),
                                     "WattWiseApp"
                                 )
@@ -370,6 +384,8 @@ fun MainScreen(
                                         if (mainFrameFailed) return
                                         viewModel.onPageLoaded()
                                         pageReady = true
+                                        // A reloaded page starts from its own stored choice.
+                                        view?.evaluateJavascript(DeepLinks.themeJs(isLightNow), null)
 
                                         // ── Inject JWT into localStorage ──────────────
                                         // This ensures the web frontend always has the token

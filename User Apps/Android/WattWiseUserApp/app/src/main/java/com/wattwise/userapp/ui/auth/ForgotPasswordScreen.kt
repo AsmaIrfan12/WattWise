@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.wattwise.userapp.ui.theme.WattDanger
+import com.wattwise.userapp.ui.theme.LocalWattPalette
 import com.wattwise.userapp.ui.theme.WattSuccess
 
 /**
@@ -157,7 +157,7 @@ fun ForgotPasswordScreen(
                                 text = (resetState as? AuthUiState.Success)?.message
                                     ?: "Reset email sent! Check your inbox.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = WattSuccess,
+                                color = LocalWattPalette.current.success,
                                 textAlign = TextAlign.Center,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -188,7 +188,7 @@ fun ForgotPasswordScreen(
                             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                             singleLine = true,
                             isError = emailError != null,
-                            supportingText = emailError?.let { { Text(it, color = WattDanger) } },
+                            supportingText = emailError?.let { { Text(it, color = LocalWattPalette.current.danger) } },
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Email,
                                 imeAction = ImeAction.Done

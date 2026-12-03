@@ -5,12 +5,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
+import com.wattwise.userapp.data.local.ServerPreferencesDataStore
 import com.wattwise.userapp.di.DeepLinkBus
 import com.wattwise.userapp.ui.navigation.WattWiseNavGraph
 import com.wattwise.userapp.ui.theme.WattWiseTheme
 import com.wattwise.userapp.util.DeepLinks
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -28,13 +35,22 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var deepLinkBus: DeepLinkBus
+    @Inject lateinit var preferences: ServerPreferencesDataStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // Read once before the first frame, so a user who chose the bright screen does not
+        // see a dark flash on every start. (One small local read.)
+        val startLight = runBlocking { preferences.lightTheme.first() }
+
         setContent {
-            WattWiseTheme {
+            val lightTheme by preferences.lightTheme.collectAsState(initial = startLight)
+            WattWiseTheme(
+                darkTheme = !lightTheme,
+                onSetLightTheme = { light -> lifecycleScope.launch { preferences.setLightTheme(light) } }
+            ) {
                 val navController = rememberNavController()
                 WattWiseNavGraph(navController = navController)
             }

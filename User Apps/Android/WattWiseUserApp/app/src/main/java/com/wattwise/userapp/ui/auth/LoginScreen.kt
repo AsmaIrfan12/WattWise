@@ -37,6 +37,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.wattwise.userapp.ui.theme.LocalSetLightTheme
+import com.wattwise.userapp.ui.theme.LocalWattPalette
+import com.wattwise.userapp.ui.theme.PlainStatusBar
+import com.wattwise.userapp.ui.theme.WattPalette
 import com.wattwise.userapp.util.Constants
 
 /**
@@ -61,6 +65,9 @@ fun LoginScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val passwordFocusRequester = remember { FocusRequester() }
+    val palette = LocalWattPalette.current
+    val setLightTheme = LocalSetLightTheme.current
+    PlainStatusBar(palette.screenTop)
 
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -81,7 +88,7 @@ fun LoginScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0F172A), Color(0xFF1E293B))
+                    colors = listOf(palette.screenTop, palette.screenBottom)
                 )
             )
     ) {
@@ -106,12 +113,12 @@ fun LoginScreen(
                     text = "WattWise",
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = palette.title
                 )
                 Text(
                     text = Constants.APP_TAGLINE,
                     fontSize = 14.sp,
-                    color = Color.White.copy(alpha = 0.65f)
+                    color = palette.subtitle
                 )
 
                 Spacer(modifier = Modifier.height(48.dp))
@@ -120,8 +127,9 @@ fun LoginScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF1E293B),
-                    tonalElevation = 4.dp
+                    color = palette.card,
+                    tonalElevation = if (palette.isLight) 0.dp else 4.dp,
+                    shadowElevation = if (palette.isLight) 2.dp else 0.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(24.dp),
@@ -131,12 +139,12 @@ fun LoginScreen(
                             text = "Sign In",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = palette.title
                         )
                         Text(
                             text = "Access your community energy dashboard",
                             fontSize = 13.sp,
-                            color = Color(0xFF94A3B8)
+                            color = palette.muted
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
@@ -232,7 +240,7 @@ fun LoginScreen(
                         ) {
                             Text(
                                 text = "Forgot password?",
-                                color = Color(0xFF94A3B8),
+                                color = palette.muted,
                                 fontSize = 13.sp
                             )
                         }
@@ -255,7 +263,8 @@ fun LoginScreen(
                                       uiState !is AuthUiState.Loading,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF10B981)  // WattGreen
+                                containerColor = palette.accentButton,
+                                contentColor = Color.White
                             )
                         ) {
                             if (uiState is AuthUiState.Loading) {
@@ -284,26 +293,36 @@ fun LoginScreen(
                 ) {
                     Text(
                         text = "New to WattWise? ",
-                        color = Color(0xFF94A3B8),
+                        color = palette.muted,
                         fontSize = 14.sp
                     )
                     TextButton(onClick = onNavigateToSignup) {
                         Text(
                             text = "Create Account",
-                            color = Color(0xFF10B981),
+                            color = palette.accent,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
 
-                // ── Server address (needed when sign-in cannot reach the server) ──
-                TextButton(onClick = onNavigateToSettings) {
-                    Text(
-                        text = "Server settings",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 13.sp
-                    )
+                // ── Bright / dark screen, and the server address (needed when sign-in
+                //    cannot reach the server) ──
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { setLightTheme(!palette.isLight) }) {
+                        Text(
+                            text = if (palette.isLight) "🌙 Dark screen" else "☀️ Bright screen",
+                            color = palette.muted,
+                            fontSize = 13.sp
+                        )
+                    }
+                    TextButton(onClick = onNavigateToSettings) {
+                        Text(
+                            text = "Server settings",
+                            color = palette.muted,
+                            fontSize = 13.sp
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -312,14 +331,14 @@ fun LoginScreen(
                 Text(
                     text = "PhD Research — ${Constants.RESEARCH_DESCRIPTION}",
                     fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.3f),
+                    color = palette.faint,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 Text(
                     text = "${Constants.DEVELOPER_NAME}, ${Constants.DEVELOPER_INSTITUTION}",
                     fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.25f),
+                    color = palette.faint,
                     textAlign = TextAlign.Center
                 )
 
@@ -329,19 +348,21 @@ fun LoginScreen(
     }
 }
 
-/** Consistent text field colours for the dark-themed auth forms. */
+/** Consistent text field colours for the sign-in and sign-up forms (dark or bright screen). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun authTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor     = Color(0xFF10B981),
-    unfocusedBorderColor   = Color(0xFF334155),
-    focusedLabelColor      = Color(0xFF10B981),
-    unfocusedLabelColor    = Color(0xFF64748B),
-    focusedTextColor       = Color.White,
-    unfocusedTextColor     = Color(0xFFCBD5E1),
-    focusedLeadingIconColor   = Color(0xFF10B981),
-    unfocusedLeadingIconColor = Color(0xFF64748B),
-    cursorColor            = Color(0xFF10B981),
-    focusedContainerColor  = Color(0xFF0F172A),
-    unfocusedContainerColor = Color(0xFF0F172A),
+internal fun authTextFieldColors(palette: WattPalette = LocalWattPalette.current) = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor     = palette.accent,
+    unfocusedBorderColor   = palette.fieldBorder,
+    focusedLabelColor      = palette.accent,
+    unfocusedLabelColor    = palette.fieldLabel,
+    focusedTextColor       = palette.fieldText,
+    unfocusedTextColor     = palette.fieldTextIdle,
+    focusedLeadingIconColor   = palette.accent,
+    unfocusedLeadingIconColor = palette.fieldLabel,
+    cursorColor            = palette.accent,
+    focusedTrailingIconColor   = palette.fieldLabel,
+    unfocusedTrailingIconColor = palette.fieldLabel,
+    focusedContainerColor  = palette.fieldContainer,
+    unfocusedContainerColor = palette.fieldContainer,
 )

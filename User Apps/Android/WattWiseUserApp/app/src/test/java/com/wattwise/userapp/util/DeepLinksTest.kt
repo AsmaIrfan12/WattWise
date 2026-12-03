@@ -72,4 +72,13 @@ class DeepLinksTest {
         assertFalse(DeepLinks.dashboardHandledBack(null))
         assertFalse(DeepLinks.BACK_JS.contains("$"))               // a constant: no interpolation
     }
+
+    @Test
+    fun `theme script names only light or dark and tolerates an older page`() {
+        assertTrue(DeepLinks.themeJs(true).contains("wwSetTheme('light')"))
+        assertTrue(DeepLinks.themeJs(false).contains("wwSetTheme('dark')"))
+        // Guarded: a page without the hook (an older dashboard) must not raise an error.
+        assertTrue(DeepLinks.themeJs(true).contains("window.wwSetTheme&&"))
+        assertTrue(DeepLinks.themeJs(true).contains("catch"))
+    }
 }

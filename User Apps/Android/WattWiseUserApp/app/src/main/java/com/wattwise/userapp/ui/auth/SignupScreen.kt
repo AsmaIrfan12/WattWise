@@ -33,6 +33,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.wattwise.userapp.ui.theme.LocalWattPalette
+import com.wattwise.userapp.ui.theme.PlainStatusBar
 import com.wattwise.userapp.util.Constants
 
 /**
@@ -75,6 +77,9 @@ fun SignupScreen(
                     uiState !is AuthUiState.Loading
 
     LaunchedEffect(Unit) { visible = true }
+    val palette = LocalWattPalette.current
+    PlainStatusBar(palette.screenTop)
+
     LaunchedEffect(uiState) {
         if (uiState is AuthUiState.Success) onSignupSuccess()
     }
@@ -84,7 +89,7 @@ fun SignupScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0F172A), Color(0xFF1E3A5F))
+                    colors = listOf(palette.screenTop, palette.screenBottomBlue)
                 )
             )
     ) {
@@ -108,12 +113,12 @@ fun SignupScreen(
                     text = "Join WattWise",
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = palette.title
                 )
                 Text(
                     text = "Become part of the energy community",
                     fontSize = 13.sp,
-                    color = Color.White.copy(alpha = 0.6f)
+                    color = palette.subtitle
                 )
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -121,8 +126,9 @@ fun SignupScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF1E293B),
-                    tonalElevation = 4.dp
+                    color = palette.card,
+                    tonalElevation = if (palette.isLight) 0.dp else 4.dp,
+                    shadowElevation = if (palette.isLight) 2.dp else 0.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(24.dp),
@@ -132,7 +138,7 @@ fun SignupScreen(
                             text = "Create Account",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = palette.title
                         )
 
                         // ── Full Name ──
@@ -265,7 +271,7 @@ fun SignupScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF0F3460).copy(alpha = 0.6f)
+                            color = palette.infoBox
                         ) {
                             Row(
                                 modifier = Modifier.padding(12.dp),
@@ -278,7 +284,7 @@ fun SignupScreen(
                                            "energy behaviour research at Cardiff University. " +
                                            "Your anonymised data will be used for PhD research purposes.",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8),
+                                    color = palette.muted,
                                     lineHeight = 16.sp
                                 )
                             }
@@ -299,7 +305,8 @@ fun SignupScreen(
                             enabled = canSubmit,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF0EA5E9)  // Blue accent
+                                containerColor = palette.blueButton,
+                                contentColor = Color.White
                             )
                         ) {
                             if (uiState is AuthUiState.Loading) {
@@ -327,13 +334,13 @@ fun SignupScreen(
                 ) {
                     Text(
                         text = "Already have an account? ",
-                        color = Color(0xFF94A3B8),
+                        color = palette.muted,
                         fontSize = 14.sp
                     )
                     TextButton(onClick = onNavigateToLogin) {
                         Text(
                             text = "Sign In",
-                            color = Color(0xFF10B981),
+                            color = palette.accent,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -344,7 +351,7 @@ fun SignupScreen(
                 Text(
                     text = "${Constants.DEVELOPER_NAME} · ${Constants.DEVELOPER_INSTITUTION} · ${Constants.APP_YEAR}",
                     fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.25f),
+                    color = palette.faint,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(28.dp))

@@ -12,11 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wattwise.userapp.ui.theme.LocalWattPalette
 import com.wattwise.userapp.util.Constants
 
 /**
@@ -26,6 +26,7 @@ import com.wattwise.userapp.util.Constants
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(onNavigateBack: () -> Unit) {
+    val palette = LocalWattPalette.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -57,7 +58,7 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color(0xFF0F172A), Color(0xFF15803D))
+                            colors = listOf(palette.heroTop, palette.heroBottom)
                         )
                     )
                     .padding(vertical = 40.dp),
@@ -70,22 +71,22 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                         text = "WattWise",
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = palette.onHero
                     )
                     Text(
                         text = "Smart Energy Monitoring",
                         fontSize = 14.sp,
-                        color = Color.White.copy(alpha = 0.75f)
+                        color = palette.onHeroSoft
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF16A34A).copy(alpha = 0.25f)
+                        color = palette.heroChip
                     ) {
                         Text(
                             text = "v${Constants.APP_VERSION}",
                             fontSize = 12.sp,
-                            color = Color.White,
+                            color = palette.onHero,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                         )
                     }

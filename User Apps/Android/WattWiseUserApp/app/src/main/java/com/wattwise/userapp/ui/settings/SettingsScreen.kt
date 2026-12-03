@@ -47,6 +47,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.wattwise.userapp.ui.theme.LocalSetLightTheme
+import com.wattwise.userapp.ui.theme.LocalWattPalette
 import com.wattwise.userapp.domain.model.Resource
 import com.wattwise.userapp.ui.theme.WattDanger
 import com.wattwise.userapp.ui.theme.WattSuccess
@@ -70,6 +72,9 @@ fun SettingsScreen(
     var port by remember(currentPort) { mutableStateOf(currentPort.toString()) }
     var timeout by remember(currentTimeout) { mutableStateOf(currentTimeout.toString()) }
     var urlError by remember { mutableStateOf(false) }
+    val palette = LocalWattPalette.current
+    val isLight = palette.isLight
+    val setLightTheme = LocalSetLightTheme.current
 
     Scaffold(
         topBar = {
@@ -96,6 +101,33 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+
+            // ── Appearance Card ───────────────────────────────────────────
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Bright screen",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "White background with dark text, in the app and the dashboard",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = isLight, onCheckedChange = { setLightTheme(it) })
+                }
+            }
 
             // ── Server Connection Card ────────────────────────────────────
             Card(
@@ -203,7 +235,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = "✅  Connected — HTTP ${result.data}",
-                                color = WattSuccess,
+                                color = palette.success,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
@@ -212,7 +244,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = "❌  ${result.message}",
-                                color = WattDanger,
+                                color = palette.danger,
                                 fontSize = 14.sp
                             )
                         }
@@ -255,7 +287,7 @@ fun SettingsScreen(
                         Text(
                             text = "Active",
                             style = MaterialTheme.typography.labelMedium,
-                            color = WattSuccess,
+                            color = palette.success,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
