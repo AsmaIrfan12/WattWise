@@ -187,3 +187,26 @@ usage based on those interactions.
   item known to exist before reporting its result.
 - Both generator defects are documented in `docs/DATA_GENERATION.md` and NOT fixed: fixing
   them changes the dataset, which is the owner's decision.
+
+## 2026-12-03 — A theme, a label and a chart title each looked finished and were not
+- The admin portal had a bright theme, but I had only ever looked at it dark. In the bright
+  theme 858 pieces of text were too pale to read ("Pipeline health" was the one reported).
+  The user dashboard and the Android app had no bright screen at all, so their screenshots
+  could not be printed in a paper.
+- **Rule:** a theme is checked on every screen, in every theme, by measuring contrast
+  (the scratch `contrast.js` pattern: each text colour against what is painted behind it,
+  4.5:1), not by glancing at one tab. Colours set from script need a class, not a fixed hex.
+- "Top 96%" for rank 49 of 51 and "Top 0%" for rank 1: the label was `100 - percentile`.
+  **Rule:** a label for people is written from the plain facts (rank and how many homes),
+  and read aloud for the best, the worst and the middle case before it ships.
+- The magnifying glass on the Users tab showed a title, "hourly profile (14 days)", over an
+  empty chart. The request had always been refused for an administrator (the check asked
+  whether the administrator owned the device). **Rule:** an empty chart under a title is a
+  failure to investigate, and a title must say what the picture shows in plain words.
+- Three of the eight reports ("Real still shows all", Asma under Synthetic) could not be
+  reproduced on the live server: the filter had worked since 26 Nov. The useful response
+  was to measure every tab anyway, which found the real leftovers (Analytics pick-lists,
+  the benchmark, one unguarded late reply), and to say plainly which parts were already right.
+- The emulator and Playwright checks sign in as synthetic account 2 on the live server.
+  On 3 Dec they left 48+ view-log rows and marked its alerts read; no decisions. Neither
+  feeds rankings or persona, but it is stated in the report (rule of 26 Nov).
